@@ -1,0 +1,358 @@
+"use client";
+
+import { memo, useEffect, useId as useReactId, useLayoutEffect, useMemo, useReducer, useRef } from "react";
+import type { EditorElement, ImageElement, PathElement, ShapeElement, SvgElement, TextElement } from "@/lib/schema";
+import { htmlToPlainText, sanitizeHtml, sanitizeSvg } from "@/lib/sanitize";
+import { useEditor } from "@/store/editor";
+import { dashArray, linearVector, shapeGeometry } from "@/lib/shapes";
+import { curveLayout, effectCss, measureTextWidth } from "@/lib/textEffects";
+import { loadFont } from "@/lib/fonts";
+import { smoothPath } from "@/lib/draw";
+
+/** useId() variant safe inside url(#…) and href="#…". */
+function useId(): string {
+  return "e" + useReactId().replace(/[^A-Za-z0-9_-]/g, "");
+}
+
+interface Props {
+  el: EditorElement;
+  interactive: boolean;
+  editing?: boolean;
+}
+
+export const ElementView = memo(function ElementView({ el, interactive, editing = false }: Props) {
+  return (
+    <div
+      data-element-id={interactive ? el.id : undefined}
+      className="absolute"
+      style={{
+        left: el.x,
+        top: el.y,
+        width: el.width,
+        height: el.type === "text" ? "auto" : el.height,
+        transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+        transformOrigin: el.type === "text" ? `50% ${el.height / 2}px` : "50% 50%",
+        opacity: el.opacity,
+        cursor: interactive ? (el.locked ? "default" : editing ? "text" : "move") : undefined,
+      }}
+    >
+      {el.type === "text" && <TextView el={el} interactive={interactive} editing={editing} />}
+      {el.type === "shape" && <ShapeView el={el} />}
+      {el.type === "image" && <ImageView el={el} />}
+      {el.type === "svg" && <SvgView el={el} />}
+      {el.type === "path" && <PathView el={el} />}
+    </div>
+  );
+});
+
+// ---------------------------------------------------------------- text
+
+function textStyle(el: TextElement): React.CSSProperties {
+  const deco = [el.underline && "underline", el.strike && "line-through"].filter(Boolean).join(" ") || "none";
+  return {
+    fontFamily: el.fontFamily,
+    fontSize: el.fontSize,
+    fontWeight: el.fontWeight,
+    fontStyle: el.italic ? "italic" : "normal",
+    textDecoration: deco,
+    textTransform: el.uppercase ? "uppercase" : "none",
+    color: el.color,
+    textAlign: el.align,
+    lineHeight: el.lineHeight,
+    letterSpacing: el.letterSpacing,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "break-word",
+    outline: "none",
+    minHeight: Math.round(el.fontSize * el.lineHeight),
+  };
+}
+
+/** Re-render once web fonts settle (curved text measures glyph widths). */
+function useFontsVersion(): number {
+  const [v, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (typeof document === "undefined" || !("fonts" in document)) return;
+    const on = () => bump();
+    document.fonts.addEventListener("loadingdone", on);
+    return () => document.fonts.removeEventListener("loadingdone", on);
+  }, []);
+  return v;
+}
+
+function TextView({ el, interactive, editing }: { el: TextElement; interactive: boolean; editing: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const curved = el.curve !== 0 && !editing;
+  const fx = effectCss(el);
+
+  // Make sure the face is loaded (lazy Google Fonts stylesheet + glyphs).
+  useEffect(() => {
+    void loadFont(el.fontFamily, el.fontWeight, el.italic);
+  }, [el.fontFamily, el.fontWeight, el.italic]);
+
+  // Auto-height: keep the stored height in sync with the rendered text so
+  // selection boxes, snapping and exports agree. Not recorded in history.
+  // Measurement waits for document.fonts.ready so web-font metrics are final.
+  useLayoutEffect(() => {
+    if (!interactive || !ref.current) return;
+    const node = ref.current;
+    let alive = true;
+    const measure = () => {
+      if (!alive) return;
+      const h = node.offsetHeight; // layout px are logical units (unaffected by CSS scale)
+      const current = useEditor.getState().doc.pages.flatMap((p) => p.elements).find((e) => e.id === el.id);
+      if (current && h > 0 && Math.abs(current.height - h) > 0.5)
+        useEditor.getState().updateElements([el.id], { height: h }, { silent: true });
+    };
+    const sync = () => {
+      if (typeof document !== "undefined" && "fonts" in document && document.fonts.status !== "loaded") void document.fonts.ready.then(measure);
+      else measure();
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(node);
+    return () => {
+      alive = false;
+      ro.disconnect();
+    };
+  }, [interactive, el.id, curved]);
+
+  // Enter edit mode: load HTML once, focus, select all.
+  useEffect(() => {
+    if (!editing || !ref.current) return;
+    const node = ref.current;
+    node.innerHTML = el.html;
+    node.focus();
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+
+  if (editing) {
+    return (
+      <div style={fx.wrapper}>
+        <div
+          ref={ref}
+          contentEditable
+          suppressContentEditableWarning
+          data-text-editor={el.id}
+          className="easel-text"
+          style={{ ...textStyle(el), ...fx.text }}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Escape") (e.currentTarget as HTMLDivElement).blur();
+          }}
+          onBlur={(e) => {
+            const html = sanitizeHtml(e.currentTarget.innerHTML);
+            const s = useEditor.getState();
+            const plain = e.currentTarget.textContent?.trim() ?? "";
+            if (!plain) {
+              s.select([el.id]);
+              s.deleteSelected();
+            } else if (html !== el.html) {
+              s.updateElements([el.id], { html, height: e.currentTarget.offsetHeight });
+            }
+            if (useEditor.getState().editingId === el.id) useEditor.getState().setEditing(null);
+          }}
+        />
+      </div>
+    );
+  }
+  if (curved) {
+    return (
+      <div ref={ref} style={{ ...fx.wrapper, minHeight: Math.round(el.fontSize * el.lineHeight) }}>
+        <CurvedText el={el} textCss={fx.text} />
+      </div>
+    );
+  }
+  return (
+    <div ref={ref} style={fx.wrapper}>
+      <div className="easel-text" style={{ ...textStyle(el), ...fx.text }} dangerouslySetInnerHTML={{ __html: el.html }} />
+    </div>
+  );
+}
+
+function CurvedText({ el, textCss }: { el: TextElement; textCss: React.CSSProperties }) {
+  const fontsVersion = useFontsVersion();
+  const pathId = useId();
+  const text = useMemo(() => htmlToPlainText(el.html), [el.html]);
+  const layout = useMemo(
+    () => curveLayout(el.curve, measureTextWidth(text, el), el.fontSize),
+    // fontsVersion re-measures once the face has loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [el.curve, text, el.fontFamily, el.fontSize, el.fontWeight, el.italic, el.letterSpacing, el.uppercase, fontsVersion],
+  );
+  if (!layout) return null;
+  const left = (el.width - layout.width) / 2;
+  return (
+    <svg
+      width={layout.width}
+      height={layout.height}
+      viewBox={`0 0 ${layout.width} ${layout.height}`}
+      overflow="visible"
+      style={{ display: "block", marginLeft: left }}
+      aria-label={text}
+    >
+      <defs>
+        <path id={pathId} d={layout.d} />
+      </defs>
+      <text
+        fill={el.color}
+        style={{
+          fontFamily: el.fontFamily,
+          fontSize: el.fontSize,
+          fontWeight: el.fontWeight,
+          fontStyle: el.italic ? "italic" : "normal",
+          letterSpacing: el.letterSpacing,
+          textTransform: el.uppercase ? "uppercase" : "none",
+          textDecoration: [el.underline && "underline", el.strike && "line-through"].filter(Boolean).join(" ") || "none",
+          ...textCss,
+        }}
+      >
+        <textPath href={`#${pathId}`} startOffset="50%" textAnchor="middle">
+          {text}
+        </textPath>
+      </text>
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------- shapes
+
+function Cap({ kind, x, y, dir, size, color }: { kind: ShapeElement["startCap"]; x: number; y: number; dir: 1 | -1; size: number; color: string }) {
+  switch (kind) {
+    case "arrow":
+      return <polygon points={`${x - dir * size},${y - size * 0.6} ${x},${y} ${x - dir * size},${y + size * 0.6}`} fill={color} />;
+    case "circle":
+      return <circle cx={x - (dir * size) / 2} cy={y} r={size / 2} fill={color} />;
+    case "square":
+      return <rect x={x - (dir > 0 ? size : 0)} y={y - size / 2} width={size} height={size} fill={color} />;
+    case "diamond":
+      return <polygon points={`${x},${y} ${x - (dir * size) / 2},${y - size / 2} ${x - dir * size},${y} ${x - (dir * size) / 2},${y + size / 2}`} fill={color} />;
+    default:
+      return null;
+  }
+}
+
+function ShapeView({ el }: { el: ShapeElement }) {
+  const gid = useId();
+  const { width: w, height: h, strokeWidth: sw } = el;
+  const stroke = sw > 0 ? el.stroke : "none";
+  const dash = dashArray(el.strokeDash, sw);
+  const linecap = el.strokeDash === "dotted" ? ("round" as const) : undefined;
+  const fill = el.gradient ? `url(#${gid})` : el.fill;
+
+  let body: React.ReactNode;
+  if (el.shape === "line" || el.shape === "arrow") {
+    const lineW = sw || 1;
+    const capSize = Math.min(w * 0.4, Math.max(lineW * 3.5, 16));
+    const startCap = el.shape === "arrow" ? "none" : el.startCap;
+    const endCap = el.shape === "arrow" ? "arrow" : el.endCap;
+    const x1 = startCap === "none" ? 0 : startCap === "arrow" ? capSize * 0.8 : capSize * 0.5;
+    const x2 = endCap === "none" ? w : endCap === "arrow" ? w - capSize * 0.8 : w - capSize * 0.5;
+    body = (
+      <>
+        <line x1={x1} y1={h / 2} x2={x2} y2={h / 2} stroke={el.stroke} strokeWidth={lineW} strokeLinecap={linecap ?? "round"} strokeDasharray={dash} />
+        <Cap kind={startCap} x={0} y={h / 2} dir={-1} size={capSize} color={el.stroke} />
+        <Cap kind={endCap} x={w} y={h / 2} dir={1} size={capSize} color={el.stroke} />
+      </>
+    );
+  } else if (el.shape === "divider") {
+    const lineW = sw || 1;
+    const d = Math.min(h * 0.8, Math.max(lineW * 4, 12));
+    const cx = w / 2;
+    body = (
+      <>
+        <line x1={0} y1={h / 2} x2={cx - d} y2={h / 2} stroke={el.stroke} strokeWidth={lineW} strokeLinecap="round" strokeDasharray={dash} />
+        <line x1={cx + d} y1={h / 2} x2={w} y2={h / 2} stroke={el.stroke} strokeWidth={lineW} strokeLinecap="round" strokeDasharray={dash} />
+        <polygon points={`${cx},${h / 2 - d / 2} ${cx + d / 2},${h / 2} ${cx},${h / 2 + d / 2} ${cx - d / 2},${h / 2}`} fill={el.stroke} />
+      </>
+    );
+  } else {
+    const g = shapeGeometry(el);
+    const common = { fill, stroke, strokeWidth: sw, strokeDasharray: dash, strokeLinecap: linecap, strokeLinejoin: "round" as const };
+    if (g?.kind === "rect") body = <rect x={g.x} y={g.y} width={g.width} height={g.height} rx={g.rx} {...common} />;
+    else if (g?.kind === "ellipse") body = <ellipse cx={g.cx} cy={g.cy} rx={g.rx} ry={g.ry} {...common} />;
+    else if (g?.kind === "path") body = <path d={g.d} {...common} />;
+  }
+
+  return (
+    <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" overflow="visible" style={{ display: "block" }}>
+      {el.gradient && (
+        <defs>
+          {el.gradient.type === "linear" ? (
+            <linearGradient id={gid} {...linearVector(el.gradient.angle)}>
+              {el.gradient.stops.map((s, i) => (
+                <stop key={i} offset={s.offset} stopColor={s.color} />
+              ))}
+            </linearGradient>
+          ) : (
+            <radialGradient id={gid} cx="0.5" cy="0.5" r="0.5">
+              {el.gradient.stops.map((s, i) => (
+                <stop key={i} offset={s.offset} stopColor={s.color} />
+              ))}
+            </radialGradient>
+          )}
+        </defs>
+      )}
+      {body}
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------- svg / path / image
+
+function SvgView({ el }: { el: SvgElement }) {
+  // Markup is sanitized on the way in; sanitize again at render as defence in depth.
+  const markup = useMemo(() => sanitizeSvg(el.markup) ?? "", [el.markup]);
+  return (
+    <div
+      className="easel-svg h-full w-full"
+      style={{
+        color: el.recolor ? el.color : undefined,
+        ["--easel-sw" as string]: el.strokeWidth > 0 ? String(el.strokeWidth) : undefined,
+      }}
+      data-stroke={el.strokeWidth > 0 ? "1" : undefined}
+      dangerouslySetInnerHTML={{ __html: markup }}
+    />
+  );
+}
+
+function PathView({ el }: { el: PathElement }) {
+  const d = useMemo(() => smoothPath(el.points), [el.points]);
+  return (
+    <svg
+      width="100%"
+      height="100%"
+      viewBox={`0 0 ${el.baseWidth} ${el.baseHeight}`}
+      preserveAspectRatio="none"
+      overflow="visible"
+      style={{ display: "block", mixBlendMode: el.brush === "highlighter" ? "multiply" : undefined }}
+    >
+      <path
+        d={d}
+        fill="none"
+        stroke={el.stroke}
+        strokeOpacity={el.strokeOpacity}
+        strokeWidth={el.strokeWidth}
+        strokeLinecap={el.brush === "highlighter" ? "square" : "round"}
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ImageView({ el }: { el: ImageElement }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={el.src}
+      alt={el.name ?? ""}
+      draggable={false}
+      className="block h-full w-full select-none"
+      style={{ objectFit: el.fit, borderRadius: el.cornerRadius, pointerEvents: "none" }}
+    />
+  );
+}

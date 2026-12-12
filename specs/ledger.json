@@ -1,0 +1,887 @@
+{
+  "schema": "editor-reconstruction-checklist/v1",
+  "generated": "2026-12-11",
+  "note": "Structured checklist used in place of build_reconstruction_obligation_ledger. That tool needs an authenticated evidence bundle plus reconstruction owners, fixtures and verifiers, and none exist before any code is written. Rebuild clean-room: no code, CSS, WASM, templates, fonts or media from the observed product.",
+  "evidence": {
+    "ev_targets": "ev_45cb517c4ff2c80293f6fae95e5eb7d54840f3603c5fdd4875babc379a569257",
+    "ev_listeners_main_empty": "ev_fcd1e502eb0525f83175c6a54ed6d36efa2a337921e7104d42e90a5af03a667c",
+    "ev_listeners_canvas_empty": "ev_f9259ccdcce60ef15109f2ae8a350b39f3d4595314872e5a48fb15e81fb39dac",
+    "page_inspection_1": "tool-results/mcp-rea-inspect_web_page-1796986046884-ueifc7.txt (DOM + accessibility tree)",
+    "page_inspection_2": "tool-results/mcp-rea-inspect_web_page-1796986108265-e582us.txt (scripts, resources)",
+    "body_listeners": "tool-results/mcp-rea-inspect_web_event_listeners-1796986079434-qdakym.txt"
+  },
+  "status_values": [
+    "todo",
+    "in_progress",
+    "done",
+    "blocked",
+    "out_of_scope"
+  ],
+  "obligations": [
+    {
+      "id": "shell.layout",
+      "family": "chrome",
+      "title": "App shell with banner, complementary (rail + panel), main (canvas + page nav), contentinfo landmarks",
+      "priority": "P0",
+      "evidence": "a11y landmarks",
+      "acceptance": [
+        "4 ARIA landmarks present",
+        "panel collapsible",
+        "responsive at 1280 and 1920 widths"
+      ],
+      "deps": [],
+      "status": "done",
+      "notes": "Banner, complementary, main and contentinfo landmarks; panel collapses. Verified by smoke test.",
+      "milestone": "M1"
+    },
+    {
+      "id": "shell.topbar",
+      "family": "chrome",
+      "title": "Top menubar: Home, File menu, Resize menu, mode toggle, save state, editable title, Share, Present + present-mode menu, comments, avatar menu",
+      "priority": "P0",
+      "evidence": "banner>menubar",
+      "acceptance": [
+        "title edits persist",
+        "save indicator reflects sync state"
+      ],
+      "deps": [
+        "shell.layout",
+        "persist.autosave"
+      ],
+      "status": "in_progress",
+      "notes": "Done: Home, File (new, import, export), Resize, undo/redo, save state, editable title, Present. Still to do: Share (M2), comments, avatar menu.",
+      "milestone": "M1"
+    },
+    {
+      "id": "shell.rail",
+      "family": "chrome",
+      "title": "Vertical single-select tablist rail: AI, Templates, Elements, Text, Brand, Uploads, Tools, Projects, Apps",
+      "priority": "P0",
+      "evidence": "complementary>tablist (9 tabs)",
+      "acceptance": [
+        "arrow-key navigation",
+        "selected tab drives panel"
+      ],
+      "deps": [
+        "shell.layout"
+      ],
+      "status": "done",
+      "notes": "9-tab vertical tablist, arrow-key navigation; clicking the active tab toggles the drawer.",
+      "milestone": "M1"
+    },
+    {
+      "id": "panel.templates",
+      "family": "panels",
+      "title": "Templates panel: search, filters, category chips, virtualised paginated grid, item details popup, video preview, apply to design",
+      "priority": "P1",
+      "evidence": "tabpanel Templates",
+      "acceptance": [
+        "search under 300 ms p95",
+        "apply replaces or appends pages"
+      ],
+      "deps": [
+        "backend.search",
+        "model.document"
+      ],
+      "status": "in_progress",
+      "notes": "5 original layouts generated for the page size, with search, append and Shift-replace. Backend catalogue and search arrive with backend.search.",
+      "milestone": "M1"
+    },
+    {
+      "id": "panel.elements",
+      "family": "panels",
+      "title": "Elements panel: shapes, lines, stickers/SVG, frames, grids, charts, tables",
+      "priority": "P0",
+      "evidence": "rail tab",
+      "acceptance": [
+        "click inserts centred",
+        "drag-drop inserts at drop point"
+      ],
+      "deps": [
+        "canvas.dnd_insert"
+      ],
+      "status": "in_progress",
+      "notes": "Batch 2: search with All/Shapes/Lines/Icons result tabs, Recently used, Browse categories (Shapes, Lines, Icons) with Go back sub-views and See all. 19 shape presets (rounded rect, triangle, diamond, polygons, stars, starburst, speech bubbles, gradients) and 8 line presets (dashed, dotted, arrow, double arrow, circle and diamond ends, divider). Full lucide-react icon set lazy-loaded and inserted as DOMPurify-sanitized inline SVG. Click or drag. Stickers/photos, frames/masks, grids, charts and tables are not started (spec §5.8 divergence).",
+      "milestone": "M1",
+      "batch": "B2"
+    },
+    {
+      "id": "panel.text",
+      "family": "panels",
+      "title": "Text panel: heading/subheading/body presets, font combinations",
+      "priority": "P0",
+      "evidence": "rail tab",
+      "acceptance": [
+        "preset inserts text element"
+      ],
+      "deps": [
+        "element.text"
+      ],
+      "status": "done",
+      "notes": "Batch 2: search, Add a text box, Brand Kit fonts, default styles, 10 original font combinations (2-column grid). A combination inserts 3 elements as one undo step after its fonts load.",
+      "milestone": "M1",
+      "batch": "B2"
+    },
+    {
+      "id": "panel.uploads",
+      "family": "panels",
+      "title": "Uploads: file picker + drop zone, progress, library grid",
+      "priority": "P0",
+      "evidence": "rail tab; root drop listeners",
+      "acceptance": [
+        "resumable upload to object storage",
+        "thumbnails generated"
+      ],
+      "deps": [
+        "backend.storage",
+        "backend.imgproxy"
+      ],
+      "status": "in_progress",
+      "notes": "Picker and drop zone, local data: URL preview, library grid. Object storage and progress arrive in M2.",
+      "milestone": "M1"
+    },
+    {
+      "id": "panel.brand",
+      "family": "panels",
+      "title": "Brand kit: colours, fonts, logos",
+      "priority": "P2",
+      "evidence": "rail tab",
+      "acceptance": [
+        "brand colours apply to selection or page",
+        "brand fonts apply to selected text",
+        "logos insert",
+        "kits persist locally"
+      ],
+      "deps": [
+        "backend.fonts"
+      ],
+      "status": "done",
+      "notes": "Batch 2: 560 px two-pane panel. Kit switcher, All assets/Logos/Colours/Fonts nav, New/Rename/Delete. One-click apply for colours (text/fill/stroke/icon/drawing) and fonts. Logos are PNG/JPEG/WebP or sanitized SVG, max 1.5 MB. Stored in localStorage key easel:brand:v1, zod-validated, updatedAt per kit, mergeBrandKits ready for Drive sync (Batch 5).",
+      "milestone": "M1",
+      "batch": "B2"
+    },
+    {
+      "id": "panel.projects",
+      "family": "panels",
+      "title": "Projects: browse own designs and assets",
+      "priority": "P2",
+      "evidence": "rail tab",
+      "acceptance": [],
+      "deps": [
+        "backend.db"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "panel.ai",
+      "family": "panels",
+      "title": "AI assistant: prompt produces document patches (generate text, layout, images)",
+      "priority": "P3",
+      "evidence": "rail tab",
+      "acceptance": [
+        "patches are undoable as one step"
+      ],
+      "deps": [
+        "state.history"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "panel.apps",
+      "family": "panels",
+      "title": "Plugin/app slot (iframe sandbox + postMessage API)",
+      "priority": "P3",
+      "evidence": "rail tab",
+      "acceptance": [],
+      "deps": [],
+      "status": "todo"
+    },
+    {
+      "id": "model.document",
+      "family": "model",
+      "title": "Typed document model: Design > Page[] > Element[] discriminated union",
+      "priority": "P0",
+      "evidence": "a11y: application > group 'Page N'",
+      "acceptance": [
+        "zod schema round-trips",
+        "versioned migrations"
+      ],
+      "deps": [],
+      "status": "done",
+      "notes": "zod schema in app/lib/schema.ts; JSON Schema exported to specs/document.schema.json; round-trip tested. schemaVersion=1 (no migrations needed yet).",
+      "milestone": "M1"
+    },
+    {
+      "id": "state.store",
+      "family": "state",
+      "title": "Observable editor store (MobX, or Zustand) split into document state and ephemeral UI state",
+      "priority": "P0",
+      "evidence": "MobX markers in vendor chunk",
+      "acceptance": [
+        "selection changes do not re-render whole stage"
+      ],
+      "deps": [
+        "model.document"
+      ],
+      "status": "done",
+      "notes": "Zustand store; history tracks only `doc` (selection, zoom and UI excluded).",
+      "milestone": "M1"
+    },
+    {
+      "id": "state.history",
+      "family": "state",
+      "title": "Undo/redo with transaction grouping (zundo or Yjs UndoManager)",
+      "priority": "P0",
+      "evidence": "keydown listeners",
+      "acceptance": [
+        "Ctrl/Cmd+Z and Shift+Z",
+        "drag = 1 history step"
+      ],
+      "deps": [
+        "state.store"
+      ],
+      "status": "done",
+      "notes": "zundo, limit 50. A drag, resize or rotate is one step; nudges and slider/colour edits coalesce. Unit tested.",
+      "milestone": "M1"
+    },
+    {
+      "id": "canvas.stage",
+      "family": "canvas",
+      "title": "Stage renderer: DOM/SVG elements under a CSS transform for zoom/pan; optional WebGL effects layer",
+      "priority": "P0",
+      "evidence": "1 <canvas>, DOM-heavy page tree, webgl markers",
+      "acceptance": [
+        "60 fps pan/zoom with 200 elements"
+      ],
+      "deps": [
+        "model.document"
+      ],
+      "status": "done",
+      "notes": "DOM + inline SVG at logical page size under a CSS scale(). Optional WebGL effects layer deferred.",
+      "milestone": "M1"
+    },
+    {
+      "id": "canvas.select_transform",
+      "family": "canvas",
+      "title": "Selection, multi-select (shift + marquee), move, resize handles, rotate, aspect lock",
+      "priority": "P0",
+      "evidence": "pointer* + pointer capture listeners",
+      "acceptance": [
+        "setPointerCapture used",
+        "pointercancel restores state"
+      ],
+      "deps": [
+        "canvas.stage",
+        "state.history"
+      ],
+      "status": "done",
+      "notes": "Click, Shift-toggle, marquee; move; 8 handles (rotation-aware anchors); aspect lock (per element, Shift inverts); rotate (Shift = 15°). Resize/rotate apply to single selections only.",
+      "milestone": "M1"
+    },
+    {
+      "id": "canvas.snapping",
+      "family": "canvas",
+      "title": "Smart guides: snap to page edges, centres, sibling edges and spacing",
+      "priority": "P1",
+      "evidence": "UX",
+      "acceptance": [
+        "snap threshold 6 screen px"
+      ],
+      "deps": [
+        "canvas.select_transform"
+      ],
+      "status": "in_progress",
+      "notes": "Move snaps to page edges and centre and to sibling edges and centres (6 screen px; Alt disables). Equal-spacing and resize snapping not started.",
+      "milestone": "M1"
+    },
+    {
+      "id": "canvas.zoom",
+      "family": "canvas",
+      "title": "Zoom slider + preset combobox + Ctrl+wheel/pinch + fit-to-screen",
+      "priority": "P0",
+      "evidence": "contentinfo slider 'Zoom', combobox 'Zoom options', passive wheel",
+      "acceptance": [
+        "zoom anchored at cursor"
+      ],
+      "deps": [
+        "canvas.stage"
+      ],
+      "status": "done",
+      "notes": "Slider, presets, fit to screen, Ctrl/Cmd+wheel anchored at the cursor; slider/preset zoom keeps the view centre.",
+      "milestone": "M1"
+    },
+    {
+      "id": "canvas.floating_toolbar",
+      "family": "canvas",
+      "title": "Contextual toolbar driven by the selection's element type (font, size, colour, effects, position, transparency, lock, duplicate, delete)",
+      "priority": "P0",
+      "evidence": "UX",
+      "acceptance": [
+        "switches content by selection type"
+      ],
+      "deps": [
+        "canvas.select_transform"
+      ],
+      "status": "done",
+      "notes": "Floating toolbar that changes by type: text (font, size, colour, B/I/U, align), shape (fill, stroke, width, radius), image (fit, radius); shared opacity, layers, lock, duplicate, delete.",
+      "milestone": "M1"
+    },
+    {
+      "id": "canvas.context_menu",
+      "family": "canvas",
+      "title": "Custom right-click menu: copy, paste, duplicate, delete, layer order, group, lock, align",
+      "priority": "P1",
+      "evidence": "root contextmenu listener",
+      "acceptance": [],
+      "deps": [
+        "canvas.select_transform"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "canvas.clipboard",
+      "family": "canvas",
+      "title": "Copy/cut/paste of elements (custom MIME + HTML fallback); paste images and text from the OS",
+      "priority": "P1",
+      "evidence": "root copy/cut/paste listeners",
+      "acceptance": [
+        "cross-design paste works"
+      ],
+      "deps": [
+        "model.document"
+      ],
+      "status": "done",
+      "notes": "copy/cut/paste events; custom MIME + prefixed text/plain fallback; pastes OS images and plain text.",
+      "milestone": "M1"
+    },
+    {
+      "id": "canvas.dnd_insert",
+      "family": "canvas",
+      "title": "Drag from panel onto canvas; drop OS files onto canvas",
+      "priority": "P0",
+      "evidence": "root drag* / drop listeners",
+      "acceptance": [
+        "drop position maps through zoom transform"
+      ],
+      "deps": [
+        "canvas.stage"
+      ],
+      "status": "done",
+      "notes": "Drag from panels and drop OS image files; drop point mapped through the zoom transform.",
+      "milestone": "M1"
+    },
+    {
+      "id": "canvas.layers",
+      "family": "canvas",
+      "title": "Layer order, group/ungroup, align/distribute, lock",
+      "priority": "P1",
+      "evidence": "UX",
+      "acceptance": [],
+      "deps": [
+        "canvas.select_transform"
+      ],
+      "status": "in_progress",
+      "notes": "Forward, backward, front, back and lock done. Group/ungroup and align/distribute not started.",
+      "milestone": "M1"
+    },
+    {
+      "id": "canvas.shortcuts",
+      "family": "canvas",
+      "title": "Keyboard map: arrow nudge (Shift = 10 px), Delete, Ctrl+D, Ctrl+G, Ctrl+A, Esc, T/R/L insert",
+      "priority": "P1",
+      "evidence": "root keydown/keyup",
+      "acceptance": [
+        "shortcuts disabled while editing text"
+      ],
+      "deps": [
+        "canvas.select_transform"
+      ],
+      "status": "in_progress",
+      "notes": "Ctrl/Cmd Z, Shift+Z, Y, C, X, V, D, A, ] and [; Delete/Backspace; arrows 1/10px; Enter edits text; Esc. Single-key insert shortcuts (T/R/L) not started.",
+      "milestone": "M1"
+    },
+    {
+      "id": "element.text",
+      "family": "elements",
+      "title": "Rich text element: inline editing, IME composition, font, size, weight, colour, alignment, list, spacing, auto-height",
+      "priority": "P0",
+      "evidence": "composition* + textInput listeners",
+      "acceptance": [
+        "IME input (CJK) works",
+        "text measurement matches export"
+      ],
+      "deps": [
+        "canvas.stage",
+        "backend.fonts"
+      ],
+      "status": "done",
+      "notes": "contentEditable inline editing, DOMPurify-sanitized rich HTML, inline B/I/U/S, auto-height re-measured after document.fonts.ready. Batch 2 adds strikethrough, uppercase, bullet and numbered lists, letter and line spacing, a font picker side panel (Bold and Italic disabled when the face lacks them), 9 style effects and Curve (SVG textPath). IME has not been tested by hand.",
+      "milestone": "M1",
+      "batch": "B2"
+    },
+    {
+      "id": "element.image",
+      "family": "elements",
+      "title": "Image element: crop, flip, filters, frame masking, replace",
+      "priority": "P0",
+      "evidence": "UX",
+      "acceptance": [],
+      "deps": [
+        "backend.imgproxy"
+      ],
+      "status": "in_progress",
+      "notes": "Local preview, cover/contain, corner radius, aspect lock. Crop, filters and replace not started.",
+      "milestone": "M1"
+    },
+    {
+      "id": "element.shape",
+      "family": "elements",
+      "title": "Shapes and lines (SVG): fill, stroke, corner radius, arrows",
+      "priority": "P0",
+      "evidence": "58 inline svg",
+      "acceptance": [],
+      "deps": [
+        "canvas.stage"
+      ],
+      "status": "done",
+      "notes": "Batch 2: rect (radius), ellipse, triangle, diamond, polygon (3-12 sides), star (3-24 points, inner ratio), speech bubble, line, arrow, divider. Solid, linear or radial gradient fill; stroke colour, width and dash (solid/dashed/dotted); line caps none/arrow/circle/square/diamond.",
+      "milestone": "M1",
+      "batch": "B2"
+    },
+    {
+      "id": "element.video",
+      "family": "elements",
+      "title": "Video/audio element: trim, play, mute",
+      "priority": "P2",
+      "evidence": "root media event listeners",
+      "acceptance": [],
+      "deps": [
+        "canvas.stage"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "element.table_chart",
+      "family": "elements",
+      "title": "Tables and charts",
+      "priority": "P3",
+      "evidence": "UX",
+      "acceptance": [],
+      "deps": [
+        "canvas.stage"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "pages.strip",
+      "family": "pages",
+      "title": "Page strip: thumbnails, add page, add page type, reorder by drag, per-page title + options menu (duplicate, delete, hide)",
+      "priority": "P0",
+      "evidence": "main>navigation 'Page'",
+      "acceptance": [
+        "thumbnails re-render in a worker, debounced"
+      ],
+      "deps": [
+        "model.document"
+      ],
+      "status": "done",
+      "notes": "Thumbnails, add, duplicate, delete, drag reorder, page counter. Page title editing not started.",
+      "milestone": "M1"
+    },
+    {
+      "id": "pages.grid_view",
+      "family": "pages",
+      "title": "Grid view of all pages",
+      "priority": "P2",
+      "evidence": "contentinfo 'Grid view'",
+      "acceptance": [],
+      "deps": [
+        "pages.strip"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "pages.resize",
+      "family": "pages",
+      "title": "Resize design to new dimensions with element scaling",
+      "priority": "P2",
+      "evidence": "menu 'Resize'",
+      "acceptance": [],
+      "deps": [
+        "model.document"
+      ],
+      "status": "in_progress",
+      "notes": "Resize menu changes page size; elements are not scaled yet.",
+      "milestone": "M1"
+    },
+    {
+      "id": "present.mode",
+      "family": "present",
+      "title": "Fullscreen present mode, keyboard paging, speaker notes, timer",
+      "priority": "P1",
+      "evidence": "Present, fullscreenchange, Notes, Show timer",
+      "acceptance": [
+        "Fullscreen API with fallback"
+      ],
+      "deps": [
+        "canvas.stage"
+      ],
+      "status": "in_progress",
+      "notes": "Fullscreen, keyboard/click paging, Esc exits; notes editor in the bottom bar. Timer and presenter view not started.",
+      "milestone": "M1"
+    },
+    {
+      "id": "persist.autosave",
+      "family": "backend",
+      "title": "Autosave with a 'saved/saving/offline' indicator",
+      "priority": "P0",
+      "evidence": "menuitem 'All changes saved'",
+      "acceptance": [
+        "no data loss on tab close"
+      ],
+      "deps": [
+        "backend.db"
+      ],
+      "status": "in_progress",
+      "notes": "Debounced localStorage autosave with save indicator. Supabase persistence arrives in M2.",
+      "milestone": "M1"
+    },
+    {
+      "id": "collab.realtime",
+      "family": "backend",
+      "title": "Real-time co-editing + presence cursors (Yjs + Hocuspocus)",
+      "priority": "P2",
+      "evidence": "WebSocket markers (protocol unknown)",
+      "acceptance": [
+        "two clients converge"
+      ],
+      "deps": [
+        "model.document",
+        "backend.auth"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "collab.comments",
+      "family": "backend",
+      "title": "Comments anchored to elements/pages",
+      "priority": "P2",
+      "evidence": "menuitem 'View all comments'",
+      "acceptance": [],
+      "deps": [
+        "backend.db"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "collab.share",
+      "family": "backend",
+      "title": "Share dialog: link roles (view/comment/edit), invite",
+      "priority": "P1",
+      "evidence": "menuitem 'Share'",
+      "acceptance": [
+        "row-level security enforced"
+      ],
+      "deps": [
+        "backend.auth"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "backend.auth",
+      "family": "backend",
+      "title": "Auth (Supabase Auth / Auth.js / Keycloak)",
+      "priority": "P0",
+      "evidence": "-",
+      "acceptance": [],
+      "deps": [],
+      "status": "todo"
+    },
+    {
+      "id": "backend.db",
+      "family": "backend",
+      "title": "Postgres schema: users, designs (JSONB snapshot), assets, templates, brand_kits, comments, shares",
+      "priority": "P0",
+      "evidence": "-",
+      "acceptance": [],
+      "deps": [],
+      "status": "todo"
+    },
+    {
+      "id": "backend.storage",
+      "family": "backend",
+      "title": "S3-compatible object storage (R2 / MinIO), presigned uploads",
+      "priority": "P0",
+      "evidence": "separate media/template hosts",
+      "acceptance": [],
+      "deps": [],
+      "status": "todo"
+    },
+    {
+      "id": "backend.imgproxy",
+      "family": "backend",
+      "title": "Image transform service (imgproxy) + CDN",
+      "priority": "P1",
+      "evidence": "media host",
+      "acceptance": [],
+      "deps": [
+        "backend.storage"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "backend.fonts",
+      "family": "backend",
+      "title": "Self-hosted OFL font catalogue, subsetting, lazy @font-face",
+      "priority": "P1",
+      "evidence": "font CDN + 590 KB face sheet",
+      "acceptance": [],
+      "deps": [
+        "backend.storage"
+      ],
+      "status": "in_progress",
+      "notes": "Batch 2: 46 curated OFL Google Fonts loaded on demand via the css2 API (one <link> per family), then document.fonts.load and document.fonts.ready before measuring. Self-hosting and subsetting remain for the storage backend.",
+      "batch": "B2"
+    },
+    {
+      "id": "backend.search",
+      "family": "backend",
+      "title": "Template/asset search (Meilisearch/Typesense)",
+      "priority": "P1",
+      "evidence": "searchbox",
+      "acceptance": [],
+      "deps": [
+        "backend.db"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "export.raster_pdf",
+      "family": "export",
+      "title": "PNG/JPG/PDF export via headless Chromium worker queue",
+      "priority": "P1",
+      "evidence": "File menu",
+      "acceptance": [
+        "pixel diff under 1% versus the editor"
+      ],
+      "deps": [
+        "canvas.stage"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "export.pptx",
+      "family": "export",
+      "title": "PPTX export (PptxGenJS)",
+      "priority": "P2",
+      "evidence": "-",
+      "acceptance": [],
+      "deps": [
+        "model.document"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "export.video",
+      "family": "export",
+      "title": "MP4/GIF export (FFmpeg or Remotion)",
+      "priority": "P3",
+      "evidence": "-",
+      "acceptance": [],
+      "deps": [
+        "export.raster_pdf"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "content.templates",
+      "family": "content",
+      "title": "Author an original template library (no scraped templates)",
+      "priority": "P1",
+      "evidence": "-",
+      "acceptance": [
+        "all templates original or properly licensed"
+      ],
+      "deps": [
+        "model.document"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "ops.telemetry",
+      "family": "ops",
+      "title": "Error tracking (GlitchTip/Sentry) + privacy-friendly analytics (Plausible/Umami)",
+      "priority": "P2",
+      "evidence": "Sentry + GTM observed",
+      "acceptance": [],
+      "deps": [],
+      "status": "todo"
+    },
+    {
+      "id": "ops.deploy",
+      "family": "ops",
+      "title": "docker-compose: web, hocuspocus, postgres, redis, export-worker, imgproxy, meilisearch, minio",
+      "priority": "P1",
+      "evidence": "-",
+      "acceptance": [
+        "one-command local bring-up"
+      ],
+      "deps": [],
+      "status": "todo"
+    },
+    {
+      "id": "a11y.baseline",
+      "family": "quality",
+      "title": "Accessibility parity: landmarks, skip links, roving tabindex, labelled controls",
+      "priority": "P1",
+      "evidence": "skip links + rich ARIA observed",
+      "acceptance": [
+        "axe: 0 serious violations"
+      ],
+      "deps": [
+        "shell.layout"
+      ],
+      "status": "in_progress",
+      "notes": "Landmarks, skip link, labelled controls, tablist roving focus. axe audit not run.",
+      "milestone": "M1"
+    },
+    {
+      "id": "io.json",
+      "family": "backend",
+      "title": "JSON export/import of the document (zod-validated, sanitized), the hand-off point for M2 and M3",
+      "priority": "P0",
+      "evidence": "-",
+      "acceptance": [
+        "round-trip equality",
+        "invalid files rejected with a readable error"
+      ],
+      "deps": [
+        "model.document"
+      ],
+      "status": "done",
+      "milestone": "M1",
+      "notes": "Top bar File menu and Tools panel. Covered by unit and smoke tests."
+    },
+    {
+      "id": "element.svg",
+      "family": "elements",
+      "title": "Inline SVG graphic element (icons, vector logos)",
+      "priority": "P0",
+      "evidence": "parity batch2 E1-E4",
+      "acceptance": [
+        "markup DOMPurify-sanitized on insert, import and render",
+        "recolour via currentColor"
+      ],
+      "deps": [
+        "canvas.stage"
+      ],
+      "status": "done",
+      "notes": "Schema type 'svg' with markup, color, strokeWidth and recolor.",
+      "milestone": "B2",
+      "batch": "B2"
+    },
+    {
+      "id": "element.path",
+      "family": "elements",
+      "title": "Freehand path element (draw tool)",
+      "priority": "P1",
+      "evidence": "parity batch2 D1",
+      "acceptance": [
+        "zoom-adjusted pointer coordinates",
+        "one stroke = one undo step",
+        "eraser removes whole strokes in one step"
+      ],
+      "deps": [
+        "canvas.stage"
+      ],
+      "status": "done",
+      "notes": "Pen, marker, highlighter (multiply blend), eraser. Uses coalesced pointer events, RDP simplification and quadratic midpoint smoothing. Points are stored in local coordinates so the element moves and resizes like any other.",
+      "milestone": "B2",
+      "batch": "B2"
+    },
+    {
+      "id": "tool.draw",
+      "family": "tools",
+      "title": "Draw mode: floating dock, brush colour, weight, transparency",
+      "priority": "P1",
+      "evidence": "parity batch2 D1-D2",
+      "acceptance": [
+        "Esc exits",
+        "drawer collapses while drawing"
+      ],
+      "deps": [
+        "element.path"
+      ],
+      "status": "done",
+      "notes": "Entered from the Tools tab Draw section (divergence §5.8).",
+      "milestone": "B2",
+      "batch": "B2"
+    },
+    {
+      "id": "text.effects",
+      "family": "text",
+      "title": "Text effects: Shadow, Lift, Echo, Outline, Background, Splice, Hollow, Neon, Glitch + Curve",
+      "priority": "P1",
+      "evidence": "parity batch2 T2-T8",
+      "acceptance": [
+        "one style effect at a time",
+        "parameters use the captured ranges and defaults",
+        "slider drag = one undo step",
+        "curve stacks with effects"
+      ],
+      "deps": [
+        "element.text"
+      ],
+      "status": "done",
+      "notes": "Echo, Splice, Neon and Glitch are original designs (not captured). CSS rendering for straight text; SVG textPath for curved text.",
+      "milestone": "B2",
+      "batch": "B2"
+    }
+  ],
+  "unknowns": [
+    {
+      "id": "unk.workers",
+      "question": "Types and roles of the 7 out-of-scope workers",
+      "probe": "observe-web-execution with worker targets in scope"
+    },
+    {
+      "id": "unk.sync_protocol",
+      "question": "Realtime/save protocol (WebSocket vs REST vs RPC; protobuf?)",
+      "probe": "network capture during an edit, value-free shapes only"
+    },
+    {
+      "id": "unk.wasm_role",
+      "question": "Purpose of the 3.5 MB WASM module",
+      "probe": "inspect-wasm-artifact (import/export names only)"
+    },
+    {
+      "id": "unk.canvas_role",
+      "question": "What the single <canvas> renders",
+      "probe": "geometry/stacking of the canvas node"
+    }
+  ],
+  "milestones": {
+    "M1": {
+      "completed": "2026-12-11",
+      "app": "app/",
+      "verification": [
+        "npm run typecheck",
+        "npm run lint",
+        "npm test (24 unit tests)",
+        "node scripts/smoke.mjs (29 browser checks against next start)"
+      ]
+    },
+    "B2": {
+      "title": "Batch 2: left rail creative tools (Elements, Text effects, Google Fonts, Draw, Brand Kit)",
+      "completed": "2026-12-11",
+      "spec": "specs/parity/batch2-left-rail.md",
+      "verification": [
+        "npm run typecheck",
+        "npm run lint",
+        "npm test (54 unit tests: 24 M1 + 30 Batch 2)",
+        "npm run schema (specs/document.schema.json regenerated, schemaVersion 1, all new fields defaulted)",
+        "npm run build + next start + node scripts/smoke.mjs (57 browser checks: 29 M1 + 28 Batch 2; the console-error check now runs last and covers both)"
+      ]
+    }
+  }
+}
