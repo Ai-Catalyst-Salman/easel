@@ -11,8 +11,20 @@ export function serializeDocument(doc: EditorDocument): string {
 
 export type ParseResult = { ok: true; doc: EditorDocument } | { ok: false; error: string };
 
+/** Image sources the document accepts (kept in sync with lib/media.ts). */
+const IMAGE_SRC = /^(data:image\/|blob:|https?:)/i;
+const DRIVE_SRC = /^\/api\/drive\/media\/[A-Za-z0-9%_.~-]+$/;
+export const isImageSrcAllowed = (src: string) => IMAGE_SRC.test(src) || DRIVE_SRC.test(src);
+
+/** The image source an element carries, if any (images and filled frames). */
+export function elementImageSrc(e: EditorElement): string | null {
+  if (e.type === "image") return e.src;
+  if (e.type === "frame" && e.image) return e.image.src;
+  return null;
+}
+
 /** DOMPurify every markup-bearing element; SVG elements that sanitize to nothing are dropped. */
-function sanitizeElements(els: EditorElement[]): EditorElement[] {
+export function sanitizeElements(els: EditorElement[]): EditorElement[] {
   const out: EditorElement[] = [];
   for (const e of els) {
     if (e.type === "text") out.push({ ...e, html: sanitizeHtml(e.html) });
@@ -34,11 +46,12 @@ export function parseDocument(json: string): ParseResult {
   const result = DocumentSchema.safeParse(raw);
   if (!result.success) return { ok: false, error: z.prettifyError(result.error) };
   const doc = result.data;
-  // Image sources must be data:, blob:, or http(s): URLs.
+  // Image sources must be data:, blob:, http(s): URLs or the Drive media route.
   for (const p of doc.pages)
-    for (const e of p.elements)
-      if (e.type === "image" && !/^(data:image\/|blob:|https?:)/i.test(e.src))
-        return { ok: false, error: `Unsupported image source in element ${e.id}.` };
+    for (const e of p.elements) {
+      const src = elementImageSrc(e);
+      if (src !== null && !isImageSrcAllowed(src)) return { ok: false, error: `Unsupported image source in element ${e.id}.` };
+    }
   return { ok: true, doc: { ...doc, pages: doc.pages.map((p) => ({ ...p, elements: sanitizeElements(p.elements) })) } };
 }
 
@@ -46,7 +59,11 @@ export function parseClipboardElements(text: string): EditorElement[] | null {
   const body = text.startsWith(CLIPBOARD_TEXT_PREFIX) ? text.slice(CLIPBOARD_TEXT_PREFIX.length) : text;
   try {
     const parsed = z.array(ElementSchema).safeParse(JSON.parse(body));
-    return parsed.success ? sanitizeElements(parsed.data) : null;
+    if (!parsed.success) return null;
+    return sanitizeElements(parsed.data.filter((e) => {
+      const src = elementImageSrc(e);
+      return src === null || isImageSrcAllowed(src);
+    }));
   } catch {
     return null;
   }

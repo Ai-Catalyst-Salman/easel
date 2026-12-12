@@ -1,4 +1,4 @@
-// Browser smoke test for Milestone 1 + Batch 2 (left-rail creative tools). Usage: node scripts/smoke.mjs [baseUrl]
+// Browser smoke test for Milestone 1 + Batch 2 (left-rail creative tools) + Batch 3 (images, frames, templates). Usage: node scripts/smoke.mjs [baseUrl]
 // Uses the locally installed Google Chrome (channel "chrome") with a throwaway profile.
 import { chromium } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -181,8 +181,11 @@ check("autosave restores after reload", (await els().count()) === 4);
 
 // Templates + present mode
 await page.getByRole("tab", { name: "Templates" }).click();
-await page.getByRole("button", { name: "Title slide" }).click();
+await page.getByRole("button", { name: "Open template Quarterly Business Review" }).click();
+await page.getByRole("button", { name: "Apply page 1 of Quarterly Business Review" }).click();
+await page.getByText("Page 2 / 3").waitFor({ timeout: 10000 }).catch(() => {});
 check("template adds a page", (await page.getByText("Page 2 / 3").count()) === 1);
+await page.getByRole("button", { name: "Go back" }).click();
 await page.getByRole("menuitem", { name: "Present" }).click();
 const presenting = await page.getByRole("dialog", { name: "Presentation" }).count();
 await page.keyboard.press("ArrowRight");
@@ -210,7 +213,7 @@ await page.keyboard.press("Escape");
 await openTab("Elements");
 await page.getByRole("searchbox", { name: "Search elements" }).fill("star");
 const tabNames = await page.getByRole("tablist", { name: "Result type" }).getByRole("tab").allInnerTexts();
-check("B1 elements search shows All/Shapes/Lines/Icons tabs", tabNames.join(",") === "All,Shapes,Lines,Icons", tabNames.join(","));
+check("B1 elements search shows All/Shapes/Lines/Icons/Frames tabs", tabNames.join(",") === "All,Shapes,Lines,Icons,Frames", tabNames.join(","));
 let c0 = await count();
 await page.getByRole("button", { name: "Add 5-Point Star graphic to the canvas" }).first().click();
 check("B1 star preset inserted as SVG path", (await count()) === c0 + 1 && (await els().last().locator("svg path").count()) === 1);
@@ -329,6 +332,121 @@ check(
 );
 await settle();
 await page.screenshot({ path: join(OUT, "batch2.png") });
+
+// ================= Batch 3: Image tools, Crop, Frames, Templates =================
+const toolbar = () => page.getByRole("toolbar", { name: "Selection toolbar" });
+const pageTotal = async () => Number((await page.getByText(/^Page \d+ \/ \d+$/).first().innerText()).split("/")[1]);
+const cssFilter = (loc) => loc.evaluate((n) => [...n.querySelectorAll("*")].map((x) => getComputedStyle(x).filter).find((f) => f && f !== "none") ?? "none");
+const flipped = (loc) => loc.evaluate((n) => [...n.querySelectorAll("*")].some((x) => getComputedStyle(x).transform.startsWith("matrix(-1")));
+
+await page.keyboard.press("Escape");
+await page.getByRole("button", { name: "Add page" }).click();
+await settle();
+check("C0 blank page for batch 3", (await count()) === 0);
+
+// C1. Upload (file picker) through the media store, then add
+const svgPath = join(OUT, "photo.svg");
+writeFileSync(
+  svgPath,
+  '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200" onload="alert(1)"><rect width="400" height="200" fill="#38bdf8"/><circle cx="300" cy="70" r="40" fill="#fde047"/><path d="M0 200 L150 80 L280 200Z" fill="#15803d"/></svg>',
+);
+await openTab("Uploads");
+await page.locator('input[type="file"]').setInputFiles(svgPath);
+await page.getByRole("button", { name: /photo\.svg/ }).click();
+const imgEl = els().last();
+check("C1 uploaded image added and selected", (await count()) === 1 && (await toolbar().getByRole("button", { name: "Edit", exact: true }).count()) === 1);
+check("C1 uploaded SVG sanitized (no handlers)", await imgEl.locator("img").evaluate((n) => !decodeURIComponent(n.src).includes("onload")));
+
+// C2. Edit image panel + filter preset (one step)
+await toolbar().getByRole("button", { name: "Edit", exact: true }).click();
+check("C2 edit image panel opens", (await page.getByRole("region", { name: "Edit image", exact: true }).count()) === 1);
+await page.getByRole("button", { name: "Filter Noir" }).click();
+const noir = await cssFilter(imgEl);
+check("C2 Noir preset renders a CSS filter", noir.includes("grayscale(1)"), noir);
+await pressUndo();
+check("C2 preset undone in one step", (await cssFilter(imgEl)) === "none");
+
+// C3. Adjust slider
+await page.getByRole("region", { name: "Edit image", exact: true }).getByRole("button", { name: "Adjust", exact: true }).click();
+await page.getByRole("slider", { name: "Brightness" }).fill("40");
+const bright = await cssFilter(imgEl);
+check("C3 brightness slider updates the filter", bright.includes("brightness(1.4)"), bright);
+check("C3 reset adjustments enabled", await page.getByRole("button", { name: "Reset adjustments" }).isEnabled());
+await page.evaluate(() => document.activeElement?.blur()); // shortcuts are ignored while a slider has focus
+await pressUndo();
+check("C3 slider change undone in one step", (await cssFilter(imgEl)) === "none");
+await page.getByRole("button", { name: "Go back" }).click();
+
+// C4. Crop mode with 1:1 ratio
+const ib = await box(imgEl);
+await toolbar().getByRole("button", { name: "Crop", exact: true }).click();
+check("C4 crop mode shows the crop box and hides the toolbar", (await page.getByRole("region", { name: "Crop area" }).count()) === 1 && (await toolbar().count()) === 0);
+await page.getByRole("button", { name: "Aspect ratio 1:1" }).click();
+await page.getByRole("button", { name: "Done", exact: true }).click();
+await settle();
+const cb = await box(imgEl);
+check("C4 1:1 crop applied", Math.abs(cb.width - cb.height) < 2 && Math.abs(ib.width / ib.height - 2) < 0.05, `${ib.width}x${ib.height} -> ${cb.width}x${cb.height}`);
+await pressUndo();
+await settle();
+const ub = await box(imgEl);
+check("C4 crop undone in one step", Math.abs(ub.width - ib.width) < 2);
+await page.keyboard.press("Escape");
+
+// C5. Flip menu
+await imgEl.click({ force: true });
+await toolbar().getByRole("button", { name: "Flip", exact: true }).click();
+await page.getByRole("menuitem", { name: "Flip horizontal" }).click();
+check("C5 flip horizontal mirrors the image", await flipped(imgEl));
+await pressUndo();
+check("C5 flip undone", !(await flipped(imgEl)));
+await page.keyboard.press("Escape");
+
+// C6. Frames: insert, fill from uploads, undo, pan mode
+await openTab("Elements");
+await page.getByRole("button", { name: "Add Circle frame to the canvas" }).first().click();
+const frameEl = els().last();
+check("C6 circle frame inserted with clipPath", (await count()) === 2 && (await frameEl.locator("clipPath").count()) === 1 && (await frameEl.locator('[data-frame="empty"]').count()) === 1);
+await openTab("Uploads");
+await page.getByRole("button", { name: /photo\.svg/ }).click();
+check("C6 upload fills the selected frame", (await count()) === 2 && (await frameEl.locator('[data-frame="filled"]').count()) === 1 && (await frameEl.locator("image").count()) >= 1);
+await pressUndo();
+check("C6 fill undone in one step", (await frameEl.locator('[data-frame="empty"]').count()) === 1);
+await page.keyboard.press("Control+Shift+z");
+await frameEl.dblclick({ force: true });
+check("C6 double-click enters image position mode", (await page.getByRole("button", { name: "Done adjusting position" }).count()) === 1);
+await page.keyboard.press("Escape");
+check("C6 Esc leaves position mode", (await page.getByRole("button", { name: "Adjust position" }).count()) === 1);
+await settle();
+await page.screenshot({ path: join(OUT, "batch3-images.png") });
+
+// C7. Templates drawer: search, categories, apply all pages (one step)
+await page.keyboard.press("Escape");
+await openTab("Templates");
+await page.getByRole("searchbox", { name: "Search templates" }).fill("event");
+check(
+  "C7 template search filters",
+  (await page.getByRole("button", { name: "Open template Luxury Event Pitch Deck" }).count()) === 1 && (await page.getByRole("button", { name: "Open template Modern Resume" }).count()) === 0,
+);
+await page.getByRole("searchbox", { name: "Search templates" }).fill("");
+await page.getByRole("button", { name: "Resumes", exact: true }).click();
+check("C7 category pill filters", (await page.getByRole("button", { name: /^Open template / }).count()) === 1);
+await page.getByRole("button", { name: "All", exact: true }).click();
+check("C7 ten templates listed", (await page.getByRole("button", { name: /^Open template / }).count()) === 10);
+await page.getByRole("button", { name: "Open template Luxury Event Pitch Deck" }).click();
+const before = await pageTotal();
+check("C7 preview shows Apply all 5 pages + page grid", (await page.getByRole("button", { name: "Apply all 5 pages" }).count()) === 1 && (await page.getByRole("button", { name: /^Apply page \d of Luxury/ }).count()) === 5);
+await page.getByRole("button", { name: "Apply page 2 of Luxury Event Pitch Deck" }).click();
+await page.waitForFunction((n) => /\/ (\d+)/.exec(document.body.innerText.match(/Page \d+ \/ \d+/)?.[0] ?? "")?.[1] == n + 1, before, { timeout: 10000 }).catch(() => {});
+check("C7 single page inserted", (await pageTotal()) === before + 1);
+await pressUndo();
+await page.getByRole("button", { name: "Apply all 5 pages" }).click();
+await page.getByText("Page 1 / 5").waitFor({ timeout: 10000 }).catch(() => {});
+check("C7 apply all pages replaces the design", (await pageTotal()) === 5 && (await page.getByText("Page 1 / 5").count()) === 1);
+await settle();
+await page.screenshot({ path: join(OUT, "batch3-template.png") });
+await pressUndo();
+await settle();
+check("C7 apply all undone in one step", (await pageTotal()) === before, `${await pageTotal()} vs ${before}`);
 
 check("no console/page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();

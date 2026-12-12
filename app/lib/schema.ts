@@ -6,9 +6,9 @@ import * as z from "zod";
  * degrees about the element centre. Array order of `elements` is z-order
  * (index 0 is the bottom layer).
  *
- * Batch 2 added fields and element types without bumping the version: every
- * new field is optional with a default, so documents written by M1 still
- * parse and gain the defaults on load.
+ * Batch 2 and Batch 3 added fields and element types without bumping the
+ * version: every new field is optional with a default, so documents written
+ * by M1 still parse and gain the defaults on load.
  */
 
 export const SCHEMA_VERSION = 1 as const;
@@ -143,11 +143,80 @@ export const ShapeElementSchema = BaseElement.extend({
   endCap: LineCap.default("none"),
 });
 
+// ---------------------------------------------------------------- images
+
+/**
+ * Non-destructive colour adjustments (parity spec §2.2). Rendered as one CSS
+ * `filter` string (lib/imageFilters.ts) that is also valid for canvas export.
+ */
+export const ImageAdjustSchema = z.object({
+  brightness: z.number().min(-100).max(100).default(0),
+  contrast: z.number().min(-100).max(100).default(0),
+  saturation: z.number().min(-100).max(100).default(0),
+  hue: z.number().min(-180).max(180).default(0),
+  blur: z.number().min(0).max(100).default(0),
+  grayscale: z.number().min(0).max(100).default(0),
+  sepia: z.number().min(0).max(100).default(0),
+});
+
+/** Visible window of the source image, normalized to 0..1 (default: whole image). */
+export const CropSchema = z.object({
+  x: z.number().min(0).max(1).default(0),
+  y: z.number().min(0).max(1).default(0),
+  width: z.number().min(0.001).max(1).default(1),
+  height: z.number().min(0.001).max(1).default(1),
+});
+
+export const BorderStyle = z.enum(["solid", "long-dash", "short-dash", "dots"]);
+
 export const ImageElementSchema = BaseElement.extend({
   type: z.literal("image"),
   src: z.string().min(1),
-  fit: z.enum(["cover", "contain"]).default("cover"),
+  fit: z.enum(["cover", "contain", "fill"]).default("cover"),
   cornerRadius: z.number().min(0).default(0),
+  // Batch 3 (all defaulted)
+  naturalWidth: z.number().min(1).optional(),
+  naturalHeight: z.number().min(1).optional(),
+  flipX: z.boolean().default(false),
+  flipY: z.boolean().default(false),
+  crop: CropSchema.default({ x: 0, y: 0, width: 1, height: 1 }),
+  adjust: ImageAdjustSchema.default({ brightness: 0, contrast: 0, saturation: 0, hue: 0, blur: 0, grayscale: 0, sepia: 0 }),
+  /** Preset id last applied ("none" when adjusted by hand or reset). */
+  filter: z.string().max(32).default("none"),
+  borderWidth: z.number().min(0).max(1000).default(0),
+  borderColor: color.default("#111827"),
+  borderStyle: BorderStyle.default("solid"),
+});
+
+// ---------------------------------------------------------------- frames
+
+export const FrameMask = z.enum(["circle", "rounded", "arch", "hexagon", "star", "polaroid", "laptop", "phone"]);
+
+/** An image placed inside a frame's mask: cover-fitted, then zoomed and panned. */
+export const ImageFillSchema = z.object({
+  src: z.string().min(1),
+  naturalWidth: z.number().min(1),
+  naturalHeight: z.number().min(1),
+  /** 1 = cover the hole exactly. */
+  scale: z.number().min(1).max(5).default(1),
+  /** Focal point of the overflow, 0..1 (0.5 = centred). */
+  focusX: z.number().min(0).max(1).default(0.5),
+  focusY: z.number().min(0).max(1).default(0.5),
+  flipX: z.boolean().default(false),
+  flipY: z.boolean().default(false),
+  adjust: ImageAdjustSchema.default({ brightness: 0, contrast: 0, saturation: 0, hue: 0, blur: 0, grayscale: 0, sepia: 0 }),
+  filter: z.string().max(32).default("none"),
+});
+
+export const FrameElementSchema = BaseElement.extend({
+  type: z.literal("frame"),
+  mask: FrameMask,
+  /** Empty frames show a placeholder until an image is dropped in. */
+  image: ImageFillSchema.optional(),
+  /** Placeholder tint for empty frames. */
+  placeholder: color.default("#d4d4d8"),
+  /** Device body / polaroid paper colour. */
+  chrome: color.default("#111827"),
 });
 
 /** Inline SVG graphic (icons, vector logos). `markup` is DOMPurify-sanitized. */
@@ -182,6 +251,7 @@ export const ElementSchema = z.discriminatedUnion("type", [
   ImageElementSchema,
   SvgElementSchema,
   PathElementSchema,
+  FrameElementSchema,
 ]);
 
 export const PageSchema = z.object({
@@ -213,6 +283,11 @@ export type ShapeElement = z.infer<typeof ShapeElementSchema>;
 export type ImageElement = z.infer<typeof ImageElementSchema>;
 export type SvgElement = z.infer<typeof SvgElementSchema>;
 export type PathElement = z.infer<typeof PathElementSchema>;
+export type FrameElement = z.infer<typeof FrameElementSchema>;
+export type FrameMaskKind = z.infer<typeof FrameMask>;
+export type ImageFill = z.infer<typeof ImageFillSchema>;
+export type ImageAdjust = z.infer<typeof ImageAdjustSchema>;
+export type Crop = z.infer<typeof CropSchema>;
 export type EditorElement = z.infer<typeof ElementSchema>;
 export type ElementType = EditorElement["type"];
 export type Page = z.infer<typeof PageSchema>;

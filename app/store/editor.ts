@@ -7,6 +7,8 @@ import type { EditorDocument, EditorElement, Page } from "@/lib/schema";
 import { clonePage, cloneElement, createDocument, createPage } from "@/lib/factory";
 import type { Guide } from "@/lib/geometry";
 import { DEFAULT_BRUSHES, type Brush, type BrushSettings } from "@/lib/draw";
+import type { Rect } from "@/lib/imageFilters";
+import type { MediaAsset } from "@/lib/media";
 
 export const HISTORY_LIMIT = 50;
 
@@ -23,8 +25,18 @@ export type RailTab =
 
 export type SaveState = "saved" | "saving" | "error";
 
-/** Contextual panels that take over the drawer slot (parity spec §0). */
-export type SidePanel = "effects" | "font" | null;
+/** Contextual panels that take over the drawer slot (parity spec §0, batch 3 §2-3). */
+export type SidePanel = "effects" | "font" | "image" | "crop" | null;
+
+/** Live crop draft (batch 3 §3): local, unrotated, displayed-orientation rects. Not in history. */
+export interface CropSession {
+  id: string;
+  frame: Rect;
+  box: Rect;
+  ratio: string;
+}
+
+export type TemplateApplyMode = "replace-current" | "insert-after" | "append" | "replace-all" | "append-all";
 
 /** Serializable reference to something insertable from a panel (recents, drag & drop). */
 export interface RecentItem {
@@ -52,8 +64,11 @@ export interface EditorState {
   showStrip: boolean;
   presenting: boolean;
   saveState: SaveState;
-  uploads: { id: string; src: string; name: string; width: number; height: number }[];
+  uploads: MediaAsset[];
   sidePanel: SidePanel;
+  crop: CropSession | null;
+  /** Frame whose image is being panned/zoomed inside its mask. */
+  panId: string | null;
   drawing: boolean;
   brush: Brush;
   brushes: Record<Brush, BrushSettings>;
@@ -86,7 +101,12 @@ export interface EditorState {
   deletePage: (pageId: string) => void;
   movePage: (pageId: string, toIndex: number) => void;
   updatePage: (pageId: string, patch: Partial<Page>, opts?: { silent?: boolean; coalesce?: string }) => void;
-  applyTemplatePages: (pages: Page[], mode: "replace-current" | "append") => void;
+  /**
+   * Apply template pages as ONE history step. Single page: "replace-current"
+   * or "insert-after" ("append" is an alias). Whole template: "replace-all" or
+   * "append-all". `size` adopts the template's page size in the same step.
+   */
+  applyTemplatePages: (pages: Page[], mode: TemplateApplyMode, size?: { width: number; height: number }) => void;
 
   // ---- UI actions ----
   setActivePage: (pageId: string) => void;
@@ -100,8 +120,10 @@ export interface EditorState {
   setShowStrip: (show: boolean) => void;
   setPresenting: (p: boolean) => void;
   setSaveState: (s: SaveState) => void;
-  addUpload: (u: EditorState["uploads"][number]) => void;
+  addUpload: (u: MediaAsset) => void;
   setSidePanel: (panel: SidePanel) => void;
+  setCrop: (crop: CropSession | null) => void;
+  setPanId: (id: string | null) => void;
   setDrawing: (on: boolean) => void;
   setBrush: (brush: Brush) => void;
   updateBrush: (brush: Brush, patch: Partial<BrushSettings>) => void;
@@ -160,6 +182,8 @@ export const useEditor = create<EditorState>()(
         saveState: "saved",
         uploads: [],
         sidePanel: null,
+        crop: null,
+        panId: null,
         drawing: false,
         brush: "pen",
         brushes: structuredClone(DEFAULT_BRUSHES),
@@ -314,19 +338,40 @@ export const useEditor = create<EditorState>()(
         },
         updatePage: (pageId, patch, opts) =>
           mapPage(pageId, (p) => ({ ...p, ...patch }), opts?.silent || shouldCoalesce(opts?.coalesce && `${opts.coalesce}:${pageId}`)),
-        applyTemplatePages: (pages, mode) => {
+        applyTemplatePages: (pages, mode, size) => {
+          if (!pages.length) return;
           const fresh = pages.map(clonePage);
           set((s) => {
-            const all = [...s.doc.pages];
-            const idx = all.findIndex((p) => p.id === s.activePageId);
-            if (mode === "replace-current") all.splice(idx, 1, ...fresh);
+            let all = [...s.doc.pages];
+            const idx = Math.max(0, all.findIndex((p) => p.id === s.activePageId));
+            if (mode === "replace-all") all = fresh;
+            else if (mode === "append-all") all.push(...fresh);
+            else if (mode === "replace-current") all.splice(idx, 1, ...fresh);
             else all.splice(idx + 1, 0, ...fresh);
-            return { doc: touch({ ...s.doc, pages: all }), activePageId: fresh[0].id, selectedIds: [], editingId: null };
+            return {
+              doc: touch({ ...s.doc, pages: all, size: size ? { ...size } : s.doc.size }),
+              activePageId: fresh[0].id,
+              selectedIds: [],
+              editingId: null,
+              crop: null,
+              panId: null,
+            };
           });
         },
 
-        setActivePage: (pageId) => set({ activePageId: pageId, selectedIds: [], editingId: null }),
-        select: (ids) => set((s) => ({ selectedIds: ids, editingId: ids.includes(s.editingId ?? "") ? s.editingId : null })),
+        setActivePage: (pageId) =>
+          set((s) => ({ activePageId: pageId, selectedIds: [], editingId: null, crop: null, panId: null, sidePanel: s.sidePanel === "crop" ? null : s.sidePanel })),
+        select: (ids) =>
+          set((s) => {
+            const keepCrop = !!s.crop && ids.includes(s.crop.id);
+            return {
+              selectedIds: ids,
+              editingId: ids.includes(s.editingId ?? "") ? s.editingId : null,
+              panId: s.panId && ids.includes(s.panId) ? s.panId : null,
+              crop: keepCrop ? s.crop : null,
+              sidePanel: !keepCrop && s.sidePanel === "crop" ? null : s.sidePanel,
+            };
+          }),
         toggleSelect: (id) =>
           set((s) => ({
             selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((x) => x !== id) : [...s.selectedIds, id],
@@ -342,13 +387,17 @@ export const useEditor = create<EditorState>()(
             drawerOpen: s.sidePanel ? true : s.railTab === tab ? !s.drawerOpen : true,
             sidePanel: null,
             drawing: false,
+            crop: null,
           })),
-        setDrawerOpen: (open) => set((s) => ({ drawerOpen: open, sidePanel: open ? s.sidePanel : null })),
+        setDrawerOpen: (open) => set((s) => ({ drawerOpen: open, sidePanel: open ? s.sidePanel : null, crop: open ? s.crop : null })),
         setShowStrip: (show) => set({ showStrip: show }),
         setPresenting: (presenting) => set({ presenting, selectedIds: [], editingId: null }),
         setSaveState: (saveState) => set({ saveState }),
         addUpload: (u) => set((s) => ({ uploads: [u, ...s.uploads] })),
-        setSidePanel: (sidePanel) => set({ sidePanel, drawerOpen: sidePanel ? true : get().drawerOpen, drawing: false }),
+        setSidePanel: (sidePanel) =>
+          set((s) => ({ sidePanel, drawerOpen: sidePanel ? true : s.drawerOpen, drawing: false, crop: sidePanel === "crop" ? s.crop : null })),
+        setCrop: (crop) => set({ crop }),
+        setPanId: (panId) => set({ panId }),
         setDrawing: (drawing) =>
           set(drawing ? { drawing, drawerOpen: false, sidePanel: null, selectedIds: [], editingId: null } : { drawing }),
         setBrush: (brush) => set({ brush }),

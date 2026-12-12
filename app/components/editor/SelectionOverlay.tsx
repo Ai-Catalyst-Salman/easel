@@ -33,6 +33,7 @@ export function SelectionOverlay({ zoom, toPage }: Props) {
   const selectedIds = useEditor((s) => s.selectedIds);
   const editingId = useEditor((s) => s.editingId);
   const guides = useEditor((s) => s.guides);
+  const panId = useEditor((s) => s.panId);
   const selected = page.elements.filter((e) => selectedIds.includes(e.id));
 
   const single = selected.length === 1 ? selected[0] : null;
@@ -114,7 +115,7 @@ export function SelectionOverlay({ zoom, toPage }: Props) {
             borderStyle: selected.length > 1 ? "dashed" : "solid",
           }}
         >
-          {single && !single.locked && editingId !== single.id && (
+          {single && !single.locked && editingId !== single.id && panId !== single.id && (
             <>
               {visibleHandles(single).map((h) => (
                 <div

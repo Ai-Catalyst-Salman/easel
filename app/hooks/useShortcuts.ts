@@ -2,7 +2,9 @@
 
 import { useEffect } from "react";
 import { useEditor, undo, redo, getActivePage, getSelectedElements } from "@/store/editor";
-import { CLIPBOARD_MIME, CLIPBOARD_TEXT_PREFIX, parseClipboardElements, readImageFile } from "@/lib/io";
+import { CLIPBOARD_MIME, CLIPBOARD_TEXT_PREFIX, parseClipboardElements } from "@/lib/io";
+import { getMediaStore } from "@/lib/media";
+import { finishCrop } from "@/components/editor/imageActions";
 import { createImage, createText } from "@/lib/factory";
 import { escapeText } from "@/lib/sanitize";
 import { stageApi } from "@/components/editor/stageApi";
@@ -31,6 +33,21 @@ export function useShortcuts() {
       if (s.presenting || isTypingTarget(e.target)) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
+
+      // Crop mode: Enter applies, Esc cancels; other editing keys are inert (parity §3).
+      if (s.crop) {
+        if (e.key === "Enter" || e.key === "Escape") {
+          e.preventDefault();
+          finishCrop(e.key === "Enter");
+        }
+        return;
+      }
+      // Frame pan mode: Enter / Esc leave it.
+      if (s.panId && (e.key === "Enter" || e.key === "Escape")) {
+        e.preventDefault();
+        s.setPanId(null);
+        return;
+      }
 
       if (mod && key === "z") {
         e.preventDefault();
@@ -126,8 +143,8 @@ export function useShortcuts() {
         const [cx, cy] = center();
         for (const f of files) {
           try {
-            const img = await readImageFile(f);
-            s.addUpload({ id: crypto.randomUUID(), ...img });
+            const img = await getMediaStore().put(f);
+            s.addUpload(img);
             s.addElement(createImage(img.src, img.width, img.height, cx, cy, s.doc.size.width, s.doc.size.height));
           } catch {
             /* skip */

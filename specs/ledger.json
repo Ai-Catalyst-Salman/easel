@@ -1,6 +1,6 @@
 {
   "schema": "editor-reconstruction-checklist/v1",
-  "generated": "2026-12-11",
+  "generated": "2026-12-12",
   "note": "Structured checklist used in place of build_reconstruction_obligation_ledger. That tool needs an authenticated evidence bundle plus reconstruction owners, fixtures and verifiers, and none exist before any code is written. Rebuild clean-room: no code, CSS, WASM, templates, fonts or media from the observed product.",
   "evidence": {
     "ev_targets": "ev_45cb517c4ff2c80293f6fae95e5eb7d54840f3603c5fdd4875babc379a569257",
@@ -8,7 +8,43 @@
     "ev_listeners_canvas_empty": "ev_f9259ccdcce60ef15109f2ae8a350b39f3d4595314872e5a48fb15e81fb39dac",
     "page_inspection_1": "tool-results/mcp-rea-inspect_web_page-1796986046884-ueifc7.txt (DOM + accessibility tree)",
     "page_inspection_2": "tool-results/mcp-rea-inspect_web_page-1796986108265-e582us.txt (scripts, resources)",
-    "body_listeners": "tool-results/mcp-rea-inspect_web_event_listeners-1796986079434-qdakym.txt"
+    "body_listeners": "tool-results/mcp-rea-inspect_web_event_listeners-1796986079434-qdakym.txt",
+    "batch3_images_templates": {
+      "spec": "specs/parity/batch3-images-templates.md",
+      "S1_image_toolbar": "ev_28790836d619206a45f81065efa46338593fcffcc79288f36d8d7b64d0857c47",
+      "S2_edit_panel": [
+        "ev_5212deff24c705e8d83fa6b8183cbc2fddb3be302fd71fa6cff367d477a6250c",
+        "ev_7ec0b4f8b78b1a1282e9d6cfbe1c6ac9b4875f4a2df1e5a5fa0004d61b3934e7"
+      ],
+      "S2b_adjust": [
+        "ev_53771104117da912ed3ae3c3bb68ae12f8f69877edf744038b58013fc9b1358a",
+        "ev_12637f0276ae7ef62f8f76da584a52a8efdc4c08b5e8c6800314b0f18d452111"
+      ],
+      "S3_crop": [
+        "ev_aa580f428e33a7ecb63363b4e08aa751bfc1b18b48e2bda1cd067761643ba508",
+        "ev_2dd9c55d57dc86ad9c2fe3c0f31052f8f08f9d33ebedf444b5b14285b6838f6a"
+      ],
+      "S3b": [
+        "ev_93f33c9132bf2a1f47c094cdbc38ab04c19e5c6caed8f9e47097737cc32361de",
+        "ev_e42f97f8f590bd2c4a2f303e7b2f183c764fd189bf3936c80604cea277424c91"
+      ],
+      "S3c": [
+        "ev_a2ff92e3986e3e035f49218d1d30ab16e4e38aa67736962d1264c8603c9674ef",
+        "ev_091324cb92d4502fcaba0f9f132aae252da830cf995fe0d23913f54c7ac906f3"
+      ],
+      "S3d_flip": [
+        "ev_0fe28470bd596abca684ffd74226bfd235c9fb9ee36705ec37e02e8986100aa5",
+        "ev_9b5ba07a5dc0d1c524d04d29e6122be70bf184463dea60f2611b63397824b789"
+      ],
+      "S4_templates": [
+        "ev_4bc486c7bf1237d86107f3321380d67b1a9cd64b6668bd63c7d3606041ea07bb",
+        "ev_95dc0a5f49333d4ca1eedce68734900a7394f14bfd592120b097b7e36d03f3bb"
+      ],
+      "S4b_template_preview": [
+        "ev_97b2dc7f984e03b4f54bcb80c5f64c98218fc4ec0cf1332a6464cd41e0369010",
+        "ev_634bc9032afbf6e619ac1f5e4a1adb07d5a999db5a5717ff3a979778e9f62c03"
+      ]
+    }
   },
   "status_values": [
     "todo",
@@ -76,16 +112,18 @@
       "priority": "P1",
       "evidence": "tabpanel Templates",
       "acceptance": [
-        "search under 300 ms p95",
-        "apply replaces or appends pages"
+        "search + category filters",
+        "template preview with Apply all N pages / Add all / per-page apply",
+        "every apply one undo step"
       ],
       "deps": [
         "backend.search",
         "model.document"
       ],
-      "status": "in_progress",
-      "notes": "5 original layouts generated for the page size, with search, append and Shift-replace. Backend catalogue and search arrive with backend.search.",
-      "milestone": "M1"
+      "status": "done",
+      "notes": "Batch 3: search box, category pills, 2-column grid with page-count badge, detail view (Go back, title, type + size + page count, Apply all N pages, Add all, per-page tiles; Shift+click replaces the current page). A blank one-page design adopts the template size; otherwise pages are uniformly scaled and centred. Pages are zod-validated and DOMPurify-sanitized before applying, and fonts load first. The server-side catalogue and search remain under backend.search.",
+      "milestone": "M1",
+      "batch": "B3"
     },
     {
       "id": "panel.elements",
@@ -101,9 +139,9 @@
         "canvas.dnd_insert"
       ],
       "status": "in_progress",
-      "notes": "Batch 2: search with All/Shapes/Lines/Icons result tabs, Recently used, Browse categories (Shapes, Lines, Icons) with Go back sub-views and See all. 19 shape presets (rounded rect, triangle, diamond, polygons, stars, starburst, speech bubbles, gradients) and 8 line presets (dashed, dotted, arrow, double arrow, circle and diamond ends, divider). Full lucide-react icon set lazy-loaded and inserted as DOMPurify-sanitized inline SVG. Click or drag. Stickers/photos, frames/masks, grids, charts and tables are not started (spec §5.8 divergence).",
+      "notes": "Batch 2: search with All/Shapes/Lines/Icons result tabs, Recently used, Browse categories (Shapes, Lines, Icons) with Go back sub-views and See all. 19 shape presets (rounded rect, triangle, diamond, polygons, stars, starburst, speech bubbles, gradients) and 8 line presets (dashed, dotted, arrow, double arrow, circle and diamond ends, divider). Full lucide-react icon set lazy-loaded and inserted as DOMPurify-sanitized inline SVG. Click or drag. Batch 3 adds a Frames category, root section and result tab (Circle, Rounded, Arch, Hexagon, Star, Polaroid, Laptop, Phone). Stickers/photos, grids, charts and tables are not started (spec §5.8 divergence).",
       "milestone": "M1",
-      "batch": "B2"
+      "batch": "B3"
     },
     {
       "id": "panel.text",
@@ -137,8 +175,9 @@
         "backend.imgproxy"
       ],
       "status": "in_progress",
-      "notes": "Picker and drop zone, local data: URL preview, library grid. Object storage and progress arrive in M2.",
-      "milestone": "M1"
+      "notes": "Picker and drop zone (panel, canvas and paste) go through the MediaStore seam (lib/media.ts): local data URLs now, /api/drive/media/[fileId] in Batch 5 (route already allowed by the src validator). SVG uploads are DOMPurify-sanitized. 25 MB limit. Clicking an upload while a frame is selected fills the frame. Object storage and progress arrive with backend.storage.",
+      "milestone": "M1",
+      "batch": "B3"
     },
     {
       "id": "panel.brand",
@@ -425,13 +464,21 @@
       "title": "Image element: crop, flip, filters, frame masking, replace",
       "priority": "P0",
       "evidence": "UX",
-      "acceptance": [],
+      "acceptance": [
+        "non-destructive crop with Free/Original/1:1/16:9/4:3/9:16 and draggable box",
+        "flip H/V",
+        "7 adjust sliders + 8 presets via a CSS filter pipeline reusable by ctx.filter at export",
+        "border weight/colour/pattern, corner rounding, object fit",
+        "replace",
+        "every action one undo step"
+      ],
       "deps": [
         "backend.imgproxy"
       ],
-      "status": "in_progress",
-      "notes": "Local preview, cover/contain, corner radius, aspect lock. Crop, filters and replace not started.",
-      "milestone": "M1"
+      "status": "done",
+      "notes": "Batch 3: contextual image toolbar (Edit, Replace, border colour + Stroke style popover, Corner rounding, Crop, Flip menu, Fit, Transparency, Position). Edit image side panel with Tools, Adjust (Brightness, Contrast, Saturation, Hue, Grayscale, Sepia, Blur) and 8 original presets. Crop mode: dimmed canvas, ghost image, rule-of-thirds crop box with 8 handles, rotation and flip aware, Enter/Esc. Filters use standard CSS functions only (no url(#svg)), so the same string works for canvas export. Frame masking: see element.frame. Image processing proxy (backend.imgproxy) still pending.",
+      "milestone": "M1",
+      "batch": "B3"
     },
     {
       "id": "element.shape",
@@ -705,7 +752,9 @@
       "deps": [
         "model.document"
       ],
-      "status": "todo"
+      "status": "done",
+      "batch": "B3",
+      "notes": "10 original templates in app/lib/templates.ts: Luxury Event Pitch Deck (5 pages), Moodboard & Decor Concept (4), Corporate Event Proposal (5), Grand Opening Social Post, Save the Date Story, Jazz Night Poster, Harvest Market Flyer, Quarterly Business Review (3), Modern Resume, Classic Wedding Invitation. All names, copy, palettes and layouts are original, with fictional names. Photo areas are empty frames."
     },
     {
       "id": "ops.telemetry",
@@ -836,6 +885,25 @@
       "notes": "Echo, Splice, Neon and Glitch are original designs (not captured). CSS rendering for straight text; SVG textPath for curved text.",
       "milestone": "B2",
       "batch": "B2"
+    },
+    {
+      "id": "element.frame",
+      "family": "elements",
+      "title": "Frames / masks: SVG clipPath frames that hold an image",
+      "priority": "P1",
+      "evidence": "specs/parity/batch3-images-templates.md §5",
+      "acceptance": [
+        "8 masks incl. device mockups",
+        "drop or replace an image into a frame",
+        "pan/zoom image inside the mask",
+        "one undo step per action"
+      ],
+      "deps": [
+        "element.image"
+      ],
+      "status": "done",
+      "batch": "B3",
+      "notes": "FrameElement (schema) with mask circle/rounded/arch/hexagon/star/polaroid/laptop/phone. Rendered as an SVG clipPath hole with chrome paths. The image is cover-fitted, then scaled (1-5x) and panned by focal point. Double-click or \"Adjust position\" enters position mode (drag to pan, zoom slider, Esc/Enter exits). Drop an image or upload on a frame to fill it."
     }
   ],
   "unknowns": [
@@ -881,6 +949,23 @@
         "npm test (54 unit tests: 24 M1 + 30 Batch 2)",
         "npm run schema (specs/document.schema.json regenerated, schemaVersion 1, all new fields defaulted)",
         "npm run build + next start + node scripts/smoke.mjs (57 browser checks: 29 M1 + 28 Batch 2; the console-error check now runs last and covers both)"
+      ]
+    },
+    "B3": {
+      "title": "Batch 3: Image pro tools, shape frames/masks and starter templates",
+      "completed": "2026-12-12",
+      "spec": "specs/parity/batch3-images-templates.md",
+      "verification": [
+        "npm run typecheck",
+        "npm run lint",
+        "npm test (86 unit tests: 54 earlier + 32 Batch 3)",
+        "npm run schema (specs/document.schema.json regenerated; schemaVersion stays 1; image fields and the frame element are defaulted/additive)",
+        "npm run build + next start + node scripts/smoke.mjs (83 browser checks: 57 earlier, M1 template step and B1 tab list updated, + 26 Batch 3)"
+      ],
+      "not_done": [
+        "Transparency and Position popovers, filter parameters and AI/paid image tools were not captured (see spec \"Not captured\")",
+        "canvas/PDF raster export is not built yet (export.raster_pdf); adjustToCssFilter is ready for ctx.filter",
+        "Drive media store is a stub seam until Batch 5"
       ]
     }
   }

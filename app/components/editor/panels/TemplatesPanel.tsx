@@ -1,125 +1,198 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useEditor } from "@/store/editor";
-import { createPage, createShape, createText } from "@/lib/factory";
-import type { EditorElement, Page } from "@/lib/schema";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { getActivePage, useEditor } from "@/store/editor";
+import type { Page } from "@/lib/schema";
+import { loadDocumentFonts } from "@/lib/fonts";
+import { TEMPLATES, TEMPLATE_CATEGORIES, materializeTemplate, searchTemplates, type Template, type TemplateCategory } from "@/lib/templates";
 import { ScaledPage } from "../PageView";
+import { SearchBox, cx } from "../ui";
 
 /**
- * Original starter layouts, generated for the current page size.
- * All layouts are written for this project; none are copied from elsewhere.
+ * Templates drawer (parity spec batch 3 §4): search, category pills, a
+ * 2-column grid, and a per-template view with every page. Every apply is
+ * one undo step; fonts load before the pages land so text measures right.
  */
-type Builder = (w: number, h: number) => Page;
 
-const t = (preset: "heading" | "subheading" | "body", x: number, y: number, width: number, text: string, extra: Partial<EditorElement> = {}) => {
-  const el = createText(preset, 0, 0, text);
-  return { ...el, x, y, width, align: "left" as const, ...extra } as EditorElement;
-};
-const rect = (x: number, y: number, width: number, height: number, fill: string, extra: Partial<EditorElement> = {}) =>
-  ({ ...createShape("rect", 0, 0), x, y, width, height, fill, ...extra }) as EditorElement;
+const previewCache = new Map<string, Page[]>();
+function previewPages(t: Template): Page[] {
+  let p = previewCache.get(t.id);
+  if (!p) {
+    p = t.build();
+    previewCache.set(t.id, p);
+  }
+  return p;
+}
 
-const LAYOUTS: { id: string; name: string; build: Builder }[] = [
-  {
-    id: "title",
-    name: "Title slide",
-    build: (w, h) =>
-      createPage({
-        background: "#0f172a",
-        elements: [
-          rect(w * 0.08, h * 0.3, w * 0.012, h * 0.34, "#a78bfa"),
-          t("heading", w * 0.11, h * 0.3, w * 0.75, "Your big idea", { color: "#f8fafc", fontSize: Math.round(w * 0.055) } as Partial<EditorElement>),
-          t("body", w * 0.11, h * 0.52, w * 0.6, "A short subtitle that explains it", { color: "#cbd5e1", fontSize: Math.round(w * 0.02) } as Partial<EditorElement>),
-        ],
-      }),
-  },
-  {
-    id: "section",
-    name: "Section header",
-    build: (w, h) =>
-      createPage({
-        background: "#f5f3ff",
-        elements: [
-          t("body", w * 0.08, h * 0.36, w * 0.4, "01", { color: "#7c3aed", fontSize: Math.round(w * 0.03), fontWeight: 700 } as Partial<EditorElement>),
-          t("heading", w * 0.08, h * 0.45, w * 0.8, "Section title", { color: "#1e1b4b", fontSize: Math.round(w * 0.05) } as Partial<EditorElement>),
-        ],
-      }),
-  },
-  {
-    id: "two-col",
-    name: "Two columns",
-    build: (w, h) =>
-      createPage({
-        background: "#ffffff",
-        elements: [
-          t("subheading", w * 0.06, h * 0.08, w * 0.88, "Compare two things", { color: "#111827", fontSize: Math.round(w * 0.03) } as Partial<EditorElement>),
-          rect(w * 0.06, h * 0.26, w * 0.42, h * 0.62, "#eef2ff", { cornerRadius: 24 } as Partial<EditorElement>),
-          rect(w * 0.52, h * 0.26, w * 0.42, h * 0.62, "#fdf2f8", { cornerRadius: 24 } as Partial<EditorElement>),
-          t("body", w * 0.09, h * 0.31, w * 0.36, "Point one goes here. Keep it short.", { fontSize: Math.round(w * 0.016) } as Partial<EditorElement>),
-          t("body", w * 0.55, h * 0.31, w * 0.36, "Point two goes here. Keep it short.", { fontSize: Math.round(w * 0.016) } as Partial<EditorElement>),
-        ],
-      }),
-  },
-  {
-    id: "quote",
-    name: "Quote",
-    build: (w, h) =>
-      createPage({
-        background: "#fff7ed",
-        elements: [
-          t("heading", w * 0.12, h * 0.3, w * 0.76, "“Make it simple, but significant.”", { color: "#7c2d12", align: "center", fontSize: Math.round(w * 0.04), italic: true } as Partial<EditorElement>),
-          t("body", w * 0.12, h * 0.62, w * 0.76, "— Someone wise", { color: "#9a3412", align: "center", fontSize: Math.round(w * 0.018) } as Partial<EditorElement>),
-        ],
-      }),
-  },
-  {
-    id: "poster",
-    name: "Event poster",
-    build: (w, h) =>
-      createPage({
-        background: "#111827",
-        elements: [
-          { ...createShape("ellipse", 0, 0), x: w * 0.45, y: -h * 0.1, width: w * 0.8, height: w * 0.8, fill: "#7c3aed", opacity: 0.85 } as EditorElement,
-          { ...createShape("ellipse", 0, 0), x: -w * 0.2, y: h * 0.55, width: w * 0.6, height: w * 0.6, fill: "#f472b6", opacity: 0.7 } as EditorElement,
-          t("heading", w * 0.08, h * 0.38, w * 0.84, "SUMMER MEETUP", { color: "#ffffff", fontSize: Math.round(Math.min(w, h) * 0.09), fontWeight: 900 } as Partial<EditorElement>),
-          t("body", w * 0.08, h * 0.58, w * 0.84, "Friday · 7 PM · Main Hall", { color: "#e5e7eb", fontSize: Math.round(Math.min(w, h) * 0.035) } as Partial<EditorElement>),
-        ],
-      }),
-  },
-];
+export type ApplyWhich = "all-replace" | "all-append" | { page: number; replace?: boolean };
 
-export function TemplatesPanel() {
-  const size = useEditor((s) => s.doc.size);
-  const [q, setQ] = useState("");
-  const built = useMemo(() => LAYOUTS.map((l) => ({ ...l, page: l.build(size.width, size.height) })), [size.width, size.height]);
-  const shown = built.filter((l) => l.name.toLowerCase().includes(q.toLowerCase()));
+/**
+ * Apply a template. A blank one-page design adopts the template's size;
+ * otherwise pages are scaled to fit the current size.
+ */
+export async function applyTemplate(t: Template, which: ApplyWhich): Promise<void> {
+  const s = useEditor.getState();
+  const blank = s.doc.pages.length === 1 && s.doc.pages[0].elements.length === 0;
+  const target = blank ? { width: t.width, height: t.height } : s.doc.size;
+  const pages = materializeTemplate(t, target);
+  await loadDocumentFonts(pages);
+  const size = blank ? target : undefined;
+  const st = useEditor.getState();
+  if (which === "all-replace") st.applyTemplatePages(pages, "replace-all", size);
+  else if (which === "all-append") st.applyTemplatePages(pages, blank ? "replace-all" : "append-all", size);
+  else {
+    const p = pages[which.page];
+    if (!p) return;
+    const empty = getActivePage().elements.length === 0;
+    st.applyTemplatePages([p], which.replace || empty ? "replace-current" : "insert-after", size);
+  }
+}
 
+function useTemplateFonts(templates: Template[]) {
+  useEffect(() => {
+    void loadDocumentFonts(templates.flatMap((t) => previewPages(t)));
+  }, [templates]);
+}
+
+function TemplateTile({ t, onOpen }: { t: Template; onOpen: () => void }) {
+  const first = previewPages(t)[0];
+  const n = previewPages(t).length;
+  return (
+    <div role="group" aria-label={t.name} className="group relative">
+      <button
+        type="button"
+        aria-label={`Open template ${t.name}`}
+        title={t.name}
+        onClick={onOpen}
+        className="block w-full overflow-hidden rounded-md border border-neutral-200 bg-neutral-50 text-left hover:ring-2 hover:ring-violet-500"
+      >
+        <span className="flex h-[118px] items-center justify-center overflow-hidden">
+          <ScaledPage page={first} width={t.width} height={t.height} boxWidth={Math.min(150, (118 * t.width) / t.height)} />
+        </span>
+      </button>
+      {n > 1 && <span className="pointer-events-none absolute right-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white">{n} pages</span>}
+      <p className="mt-1 truncate text-xs text-neutral-600">{t.name}</p>
+    </div>
+  );
+}
+
+function TemplateDetail({ t, onBack }: { t: Template; onBack: () => void }) {
+  const pages = previewPages(t);
+  const [busy, setBusy] = useState(false);
+  const run = async (which: ApplyWhich) => {
+    setBusy(true);
+    try {
+      await applyTemplate(t, which);
+    } finally {
+      setBusy(false);
+    }
+  };
+  useTemplateFonts(useMemo(() => [t], [t]));
   return (
     <div className="space-y-3">
-      <input
-        type="search"
-        role="searchbox"
-        aria-label="Search layouts"
-        placeholder="Search layouts"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-violet-500"
-      />
-      <p className="text-xs text-neutral-500">Click to add as a new page after the current one. Shift+click replaces the current page.</p>
-      <div className="grid grid-cols-2 gap-2">
-        {shown.map((l) => (
+      <button type="button" aria-label="Go back" onClick={onBack} className="-ml-1 flex h-8 w-8 items-center justify-center rounded-md hover:bg-neutral-100">
+        <ArrowLeft size={18} />
+      </button>
+      <div>
+        <h3 className="text-lg font-semibold leading-snug">{t.name}</h3>
+        <p className="text-xs text-neutral-500">
+          {t.categories[0]} · {t.width} × {t.height} px · {pages.length} page{pages.length > 1 ? "s" : ""}
+        </p>
+      </div>
+      {pages.length > 1 ? (
+        <div className="flex gap-2">
           <button
-            key={l.id}
             type="button"
-            title={l.name}
-            onClick={(e) => useEditor.getState().applyTemplatePages([l.page], e.shiftKey ? "replace-current" : "append")}
-            className="group overflow-hidden rounded-md border border-neutral-200 text-left hover:ring-2 hover:ring-violet-500"
+            disabled={busy}
+            onClick={() => void run("all-replace")}
+            className="flex-1 rounded-lg bg-violet-600 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
           >
-            <ScaledPage page={l.page} width={size.width} height={size.height} boxWidth={136} />
-            <span className="block truncate px-2 py-1 text-xs text-neutral-600">{l.name}</span>
+            Apply all {pages.length} pages
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run("all-append")}
+            className="rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 disabled:opacity-60"
+          >
+            Add all
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void run({ page: 0 })}
+          className="w-full rounded-lg bg-violet-600 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
+        >
+          Use this template
+        </button>
+      )}
+      <p className="text-xs text-neutral-500">
+        Click a page to add it after the current page (it fills the current page when that page is empty). Shift+click replaces the current page.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {pages.map((p, i) => (
+          <button
+            key={p.id}
+            type="button"
+            disabled={busy}
+            aria-label={`Apply page ${i + 1} of ${t.name}`}
+            title={p.title || `Page ${i + 1}`}
+            onClick={(e) => void run({ page: i, replace: e.shiftKey })}
+            className="overflow-hidden rounded-md border border-neutral-200 text-left hover:ring-2 hover:ring-violet-500"
+          >
+            <span className="flex h-[104px] items-center justify-center overflow-hidden bg-neutral-50">
+              <ScaledPage page={p} width={t.width} height={t.height} boxWidth={Math.min(148, (104 * t.width) / t.height)} />
+            </span>
+            <span className="block truncate px-2 py-1 text-[11px] text-neutral-600">
+              {i + 1}. {p.title || "Page"}
+            </span>
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+export function TemplatesPanel() {
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState<TemplateCategory | "All">("All");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const shown = useMemo(() => searchTemplates(q, cat), [q, cat]);
+  useTemplateFonts(shown);
+  const open = TEMPLATES.find((t) => t.id === openId);
+  if (open) return <TemplateDetail t={open} onBack={() => setOpenId(null)} />;
+
+  return (
+    <div className="space-y-3">
+      <SearchBox label="Search templates" value={q} onChange={setQ} />
+      <div role="group" aria-label="Template categories" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        {(["All", ...TEMPLATE_CATEGORIES] as const).map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={cat === c}
+            onClick={() => setCat(c)}
+            className={cx(
+              "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium",
+              cat === c ? "border-violet-600 bg-violet-600 text-white" : "border-neutral-300 text-neutral-700 hover:bg-neutral-100",
+            )}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+      {shown.length ? (
+        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
+          {shown.map((t) => (
+            <TemplateTile key={t.id} t={t} onOpen={() => setOpenId(t.id)} />
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-neutral-500">No templates match “{q}”.</p>
+      )}
     </div>
   );
 }

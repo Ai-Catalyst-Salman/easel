@@ -141,13 +141,16 @@ export function Popover({
   triggerClassName,
   align = "left",
   active,
+  panelClassName,
 }: {
   label: string;
   trigger: React.ReactNode;
   children: React.ReactNode;
   triggerClassName?: string;
-  align?: "left" | "right";
+  align?: "left" | "right" | "center";
   active?: boolean;
+  /** Overrides the default panel width (w-64). */
+  panelClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -183,7 +186,15 @@ export function Popover({
         {trigger}
       </button>
       {open && (
-        <div role="dialog" aria-label={label} className={cx("absolute top-full z-50 mt-1 w-64 rounded-xl border border-neutral-200 bg-white p-3 shadow-xl", align === "right" ? "right-0" : "left-0")}>
+        <div
+          role="dialog"
+          aria-label={label}
+          className={cx(
+            "absolute top-full z-50 mt-1 rounded-xl border border-neutral-200 bg-white p-3 shadow-xl",
+            panelClassName ?? "w-64",
+            align === "right" ? "right-0" : align === "center" ? "left-1/2 -translate-x-1/2" : "left-0",
+          )}
+        >
           {children}
         </div>
       )}

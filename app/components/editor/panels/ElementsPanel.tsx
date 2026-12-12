@@ -2,22 +2,70 @@
 
 import { useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import type { ShapeElement } from "@/lib/schema";
+import type { FrameMaskKind, ShapeElement } from "@/lib/schema";
+import { FRAME_MASKS } from "@/lib/frames";
+import { FrameGraphic } from "../ElementView";
 import { SHAPE_PRESETS, SHAPE_SECTIONS, searchPresets, shapeGeometry, linearVector, type ShapePreset } from "@/lib/shapes";
-import { shapeDefaults } from "@/lib/factory";
+import { createFrame, shapeDefaults } from "@/lib/factory";
 import { useEditor } from "@/store/editor";
 import type { InsertPayload } from "../Stage";
 import { SearchBox, SectionTitle, cx } from "../ui";
 import { dragProps, insertAtCenter } from "./insert";
 import { IconGrid, useIconSearch } from "./IconPicker";
 
-type View = { kind: "root" } | { kind: "category"; id: "shapes" | "lines" | "icons" };
+type View = { kind: "root" } | { kind: "category"; id: "shapes" | "lines" | "icons" | "frames" };
 
 const CATEGORIES = [
   { id: "shapes", label: "Shapes" },
   { id: "lines", label: "Lines" },
   { id: "icons", label: "Icons" },
+  { id: "frames", label: "Frames" },
 ] as const;
+
+/** Mini rendering of an empty frame with the real frame geometry. */
+function FrameThumb({ mask, box = 64 }: { mask: FrameMaskKind; box?: number }) {
+  const def = FRAME_MASKS.find((m) => m.mask === mask)!;
+  const s = box / Math.max(def.width, def.height);
+  const el = useMemo(() => createFrame(mask, 0, 0), [mask]);
+  return (
+    <span className="block" style={{ width: def.width * s, height: def.height * s }}>
+      <FrameGraphic el={el} />
+    </span>
+  );
+}
+
+function FrameTile({ mask, label, large }: { mask: FrameMaskKind; label: string; large?: boolean }) {
+  const payload: InsertPayload = { kind: "frame", mask };
+  const recent = { key: `frame:${mask}`, label: `${label} frame` };
+  return (
+    <button
+      type="button"
+      title={`${label} frame: click to add, then drop an image into it`}
+      aria-label={`Add ${label} frame to the canvas`}
+      onClick={() => void insertAtCenter(payload, recent)}
+      {...dragProps(payload, recent)}
+      className={cx("flex items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200", large ? "aspect-square" : "h-20")}
+    >
+      <FrameThumb mask={mask} box={large ? 72 : 56} />
+    </button>
+  );
+}
+
+function FramesGrid({ items, cols = 4 }: { items: typeof FRAME_MASKS; cols?: 3 | 4 }) {
+  return (
+    <div className={cx("grid gap-2", cols === 3 ? "grid-cols-3" : "grid-cols-4")}>
+      {items.map((f) => (
+        <FrameTile key={f.mask} mask={f.mask} label={f.label} large={cols === 3} />
+      ))}
+    </div>
+  );
+}
+
+const searchFrames = (q: string) => {
+  const s = q.trim().toLowerCase();
+  if (!s) return FRAME_MASKS;
+  return FRAME_MASKS.filter((f) => `${f.label} ${f.mask} frame mask photo`.toLowerCase().includes(s));
+};
 
 const presetPayload = (p: ShapePreset): InsertPayload => ({ kind: "shape", shape: p.shape, props: p.props });
 
@@ -145,6 +193,8 @@ function RecentRow() {
             >
               {payload.kind === "shape" ? (
                 <ShapeThumb shape={payload.shape} props={payload.props} size={36} />
+              ) : payload.kind === "frame" ? (
+                <FrameThumb mask={payload.mask} box={38} />
               ) : payload.kind === "svg" ? (
                 <span className="h-8 w-8 text-neutral-800 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: payload.markup }} />
               ) : (
@@ -165,6 +215,15 @@ function CategoryArt({ id }: { id: (typeof CATEGORIES)[number]["id"] }) {
         <rect x="6" y="8" width="26" height="26" rx="6" fill="#8b5cf6" />
         <circle cx="44" cy="22" r="13" fill="#f59e0b" />
         <polygon points="20,58 34,34 48,58" fill="#10b981" />
+      </svg>
+    );
+  if (id === "frames")
+    return (
+      <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden>
+        <path d="M6 58 V30 A14 14 0 0 1 34 30 V58 Z" fill="#c4b5fd" />
+        <circle cx="47" cy="20" r="12" fill="#fda4af" />
+        <rect x="38" y="38" width="20" height="22" rx="2" fill="#ffffff" stroke="#a3a3a3" strokeWidth="1.5" />
+        <rect x="41" y="41" width="14" height="12" fill="#7dd3fc" />
       </svg>
     );
   if (id === "lines")
@@ -188,7 +247,7 @@ function CategoryArt({ id }: { id: (typeof CATEGORIES)[number]["id"] }) {
 export function ElementsPanel() {
   const [view, setView] = useState<View>({ kind: "root" });
   const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<"all" | "shapes" | "lines" | "icons">("all");
+  const [tab, setTab] = useState<"all" | "shapes" | "lines" | "icons" | "frames">("all");
   const searching = query.trim().length > 0;
 
   const shapes = useMemo(() => SHAPE_PRESETS.filter((p) => p.section !== "Lines"), []);
@@ -196,6 +255,7 @@ export function ElementsPanel() {
   const shapeHits = useMemo(() => searchPresets(query, shapes), [query, shapes]);
   const lineHits = useMemo(() => searchPresets(query, lines), [query, lines]);
   const iconSearch = useIconSearch(searching || (view.kind === "category" && view.id === "icons") ? query : null);
+  const frameHits = useMemo(() => searchFrames(query), [query]);
 
   const header =
     view.kind === "category" ? (
@@ -233,6 +293,18 @@ export function ElementsPanel() {
         {header}
         {search}
         <IconGrid search={iconSearch} />
+      </div>
+    );
+  }
+
+  // ---- Frames category
+  if (view.kind === "category" && view.id === "frames") {
+    return (
+      <div className="space-y-4">
+        {header}
+        {search}
+        <p className="text-xs text-neutral-500">Add a frame, then drop a photo onto it (or select it and click an upload). Double-click a filled frame to reposition the photo.</p>
+        {frameHits.length ? <FramesGrid items={frameHits} cols={3} /> : <p className="text-sm text-neutral-500">No frames match “{query}”.</p>}
       </div>
     );
   }
@@ -280,6 +352,7 @@ export function ElementsPanel() {
       { id: "shapes", label: "Shapes" },
       { id: "lines", label: "Lines" },
       { id: "icons", label: "Icons" },
+      { id: "frames", label: "Frames" },
     ] as const;
     return (
       <div className="space-y-3">
@@ -332,7 +405,24 @@ export function ElementsPanel() {
               <IconGrid search={iconSearch} limit={tab === "all" ? 12 : undefined} />
             </section>
           )}
-          {tab !== "icons" && !shapeHits.length && !lineHits.length && iconSearch.results?.length === 0 && (
+          {(tab === "all" || tab === "frames") && frameHits.length > 0 && (
+            <section aria-label="Frames">
+              {tab === "all" && (
+                <SectionTitle
+                  action={
+                    <button type="button" className="text-xs font-medium text-neutral-600 hover:text-neutral-900" onClick={() => setTab("frames")}>
+                      See all
+                    </button>
+                  }
+                >
+                  Frames
+                </SectionTitle>
+              )}
+              <FramesGrid items={tab === "all" ? frameHits.slice(0, 4) : frameHits} />
+            </section>
+          )}
+          {tab === "frames" && !frameHits.length && <p className="text-sm text-neutral-500">No frames match “{query}”.</p>}
+          {tab !== "icons" && tab !== "frames" && !shapeHits.length && !lineHits.length && !frameHits.length && iconSearch.results?.length === 0 && (
             <p className="text-sm text-neutral-500">No elements match “{query}”.</p>
           )}
         </div>
@@ -365,6 +455,18 @@ export function ElementsPanel() {
       </section>
       <Section title="Basic shapes" items={shapes.filter((p) => p.section === "Basic shapes")} onSeeAll={() => setView({ kind: "category", id: "shapes" })} />
       <Section title="Lines" items={lines} limit={4} onSeeAll={() => setView({ kind: "category", id: "lines" })} />
+      <section aria-label="Frames">
+        <SectionTitle
+          action={
+            <button type="button" className="text-xs font-medium text-neutral-600 hover:text-neutral-900" onClick={() => setView({ kind: "category", id: "frames" })}>
+              See all
+            </button>
+          }
+        >
+          Frames
+        </SectionTitle>
+        <FramesGrid items={FRAME_MASKS} />
+      </section>
       <p className="text-xs text-neutral-500">
         Tip: hold <kbd className="rounded border px-1">Shift</kbd> while resizing a shape to keep its proportions, and hold{" "}
         <kbd className="rounded border px-1">Alt</kbd> while dragging to turn off snapping.

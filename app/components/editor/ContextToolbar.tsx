@@ -30,6 +30,7 @@ import { displayName, hasBold, hasItalic, nearestWeight } from "@/lib/fonts";
 import { isLineLike } from "@/lib/shapes";
 import { applyList, sliderGesture } from "./actions";
 import { ColorButton as ColorSwatch, Divider, IconButton, Popover, SliderField, cx } from "./ui";
+import { FrameToolbar, ImageToolbar } from "./ImageToolbar";
 
 function NumberField({ label, short, value, min, max, step = 1, onChange, suffix }: { label: string; short?: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void; suffix?: string }) {
   return (
@@ -63,6 +64,7 @@ export function ContextToolbar() {
   const ids = selected.map((e) => e.id);
   const update = (patch: Partial<EditorElement>, coalesce?: string) => s().updateElements(ids, patch, { coalesce });
   const sidePanel = useEditor((st) => st.sidePanel);
+  const cropping = useEditor((st) => st.crop !== null);
 
   if (!selected.length) {
     return (
@@ -78,6 +80,28 @@ export function ContextToolbar() {
   const allType = selected.every((e) => e.type === first.type) ? first.type : null;
   const locked = selected.every((e) => e.locked);
   const editing = editingId !== null;
+
+  // Batch 3: images and frames get the captured image toolbar (Transparency and Position live in popovers).
+  if (selected.length === 1 && (first.type === "image" || first.type === "frame")) {
+    if (cropping) return null; // crop mode hides the floating toolbar (parity §3)
+    return (
+      <Shell>
+        {first.type === "image" ? (
+          <ImageToolbar el={first} update={update} editOpen={sidePanel === "image"} />
+        ) : (
+          <FrameToolbar el={first} update={update} editOpen={sidePanel === "image"} />
+        )}
+        <IconButton label={first.lockAspect ? "Aspect ratio locked" : "Aspect ratio free"} active={first.lockAspect} onClick={() => update({ lockAspect: !first.lockAspect })}>
+          <span className="text-xs">1:1</span>
+        </IconButton>
+        <IconButton label={locked ? "Unlock" : "Lock"} active={locked} onClick={() => update({ locked: !locked })}>
+          {locked ? <Lock size={16} /> : <Unlock size={16} />}
+        </IconButton>
+        <IconButton label="Duplicate (Ctrl+D)" onClick={() => s().duplicateSelected()}><Copy size={16} /></IconButton>
+        <IconButton label="Delete (Del)" onClick={() => s().deleteSelected()}><Trash2 size={16} /></IconButton>
+      </Shell>
+    );
+  }
 
   return (
     <Shell>
@@ -101,15 +125,6 @@ export function ContextToolbar() {
         </>
       )}
 
-      {allType === "image" && first.type === "image" && (
-        <>
-          <IconButton label={first.fit === "cover" ? "Fill frame (crop)" : "Fit inside frame"} onClick={() => update({ fit: first.fit === "cover" ? "contain" : "cover" })}>
-            <span className="text-xs">{first.fit === "cover" ? "Fill" : "Fit"}</span>
-          </IconButton>
-          <NumberField label="Corner radius" short="Radius" value={first.cornerRadius} min={0} max={2000} onChange={(v) => update({ cornerRadius: v }, "radius")} />
-          <Divider />
-        </>
-      )}
 
       {allType !== "text" && (
         <IconButton label={first.lockAspect ? "Aspect ratio locked" : "Aspect ratio free"} active={first.lockAspect} onClick={() => update({ lockAspect: !first.lockAspect })}>
@@ -149,7 +164,7 @@ export function ContextToolbar() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
-      <div role="toolbar" aria-label="Selection toolbar" className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-neutral-200 bg-white px-2 py-1 shadow-lg">
+      <div role="toolbar" aria-label="Selection toolbar" className="pointer-events-auto flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-neutral-200 bg-white px-2 py-1 shadow-lg">
         {children}
       </div>
     </div>

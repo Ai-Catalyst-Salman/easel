@@ -6,9 +6,14 @@ import { PageView } from "./PageView";
 import { SelectionOverlay } from "./SelectionOverlay";
 import { stageApi } from "./stageApi";
 import { aabb, snapMove, unionAABB, type AABB } from "@/lib/geometry";
-import { createImage, createPairing, createShape, createSvg, createText, type TextPreset } from "@/lib/factory";
-import { readImageFile } from "@/lib/io";
-import type { ShapeElement } from "@/lib/schema";
+import { createFrame, createImage, createPairing, createShape, createSvg, createText, type TextPreset } from "@/lib/factory";
+import { isImageSrcAllowed } from "@/lib/io";
+import { getMediaStore } from "@/lib/media";
+import type { FrameMaskKind, ShapeElement } from "@/lib/schema";
+import { frameLayout } from "@/lib/frames";
+import { panFocus } from "@/lib/imageFilters";
+import { enterPan, fillFrame, frameAt, startCrop } from "./imageActions";
+import { CropOverlay } from "./CropOverlay";
 import { sanitizeSvg } from "@/lib/sanitize";
 import { FONT_PAIRINGS, loadFont } from "@/lib/fonts";
 import { DrawLayer } from "./DrawLayer";
@@ -20,7 +25,8 @@ export type InsertPayload =
   | { kind: "text"; preset: TextPreset; family?: string; text?: string }
   | { kind: "pairing"; id: string }
   | { kind: "svg"; markup: string; name?: string; strokeWidth?: number; recolor?: boolean }
-  | { kind: "image"; src: string; width: number; height: number };
+  | { kind: "image"; src: string; width: number; height: number }
+  | { kind: "frame"; mask: FrameMaskKind };
 
 const PAD = 48;
 
@@ -54,8 +60,20 @@ export async function insertPayloadAt(payload: InsertPayload, cx: number, cy: nu
       if (markup) addElement(createSvg(markup, cx, cy, { name: payload.name, strokeWidth: payload.strokeWidth, recolor: payload.recolor }));
       return;
     }
-    case "image":
+    case "image": {
+      if (!isImageSrcAllowed(payload.src)) return;
+      // Dropping an image on a frame fills the frame instead of adding a new element.
+      const frame = frameAt(cx, cy);
+      if (frame) {
+        fillFrame(frame.id, payload);
+        useEditor.getState().select([frame.id]);
+        return;
+      }
       addElement(createImage(payload.src, payload.width, payload.height, cx, cy, doc.size.width, doc.size.height));
+      return;
+    }
+    case "frame":
+      addElement(createFrame(payload.mask, cx, cy));
   }
 }
 
@@ -65,6 +83,7 @@ export function Stage() {
   const zoom = useEditor((s) => s.zoom);
   const editingId = useEditor((s) => s.editingId);
   const drawing = useEditor((s) => s.drawing);
+  const cropping = useEditor((s) => s.crop !== null);
   const pageIndex = useEditor((s) => s.doc.pages.findIndex((p) => p.id === s.activePageId));
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -186,6 +205,10 @@ export function Stage() {
     }
 
     const id = elNode.dataset.elementId!;
+    if (store.panId === id && !e.shiftKey) {
+      startPan(e, id);
+      return;
+    }
     if (e.shiftKey) {
       store.toggleSelect(id);
       return;
@@ -244,12 +267,47 @@ export function Stage() {
     window.addEventListener("pointercancel", up);
   }
 
+  /** Frame pan mode: drag moves the image inside its mask (one undo step per drag). */
+  function startPan(e: React.PointerEvent, id: string) {
+    const el = getActivePage().elements.find((x) => x.id === id);
+    if (el?.type !== "frame" || !el.image) return;
+    const img = el.image;
+    const captureTarget = e.currentTarget as HTMLElement;
+    captureTarget.setPointerCapture(e.pointerId);
+    useEditor.getState().beginGesture();
+    const hole = frameLayout(el.mask, el.width, el.height).hole;
+    const a = (el.rotation * Math.PI) / 180;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const move = (ev: PointerEvent) => {
+      const z = useEditor.getState().zoom;
+      const gx = (ev.clientX - sx) / z;
+      const gy = (ev.clientY - sy) / z;
+      const dx = gx * Math.cos(a) + gy * Math.sin(a);
+      const dy = -gx * Math.sin(a) + gy * Math.cos(a);
+      const f = panFocus(img.naturalWidth, img.naturalHeight, hole, img.scale, img.focusX, img.focusY, img.flipX ? -dx : dx, img.flipY ? -dy : dy);
+      useEditor.getState().updateElements([id], (cur) => (cur.type === "frame" && cur.image ? { image: { ...cur.image, ...f } } : {}));
+    };
+    const up = () => {
+      captureTarget.removeEventListener("pointermove", move);
+      captureTarget.removeEventListener("pointerup", up);
+      captureTarget.removeEventListener("pointercancel", up);
+      useEditor.getState().endGesture();
+    };
+    captureTarget.addEventListener("pointermove", move);
+    captureTarget.addEventListener("pointerup", up);
+    captureTarget.addEventListener("pointercancel", up);
+  }
+
   function onDoubleClick(e: React.MouseEvent) {
     const hit = document.elementsFromPoint(e.clientX, e.clientY).find((n) => (n as HTMLElement).dataset?.elementId);
     const elNode = (hit as HTMLElement | undefined) ?? (e.target as HTMLElement).closest<HTMLElement>("[data-element-id]");
     if (!elNode) return;
     const el = getActivePage().elements.find((x) => x.id === elNode.dataset.elementId);
-    if (el?.type === "text" && !el.locked) useEditor.getState().setEditing(el.id);
+    if (!el || el.locked) return;
+    if (el.type === "text") useEditor.getState().setEditing(el.id);
+    else if (el.type === "image") void startCrop(el.id);
+    else if (el.type === "frame" && el.image) enterPan(el.id);
   }
 
   // ---- Drag & drop: from side panel or from the OS ----
@@ -274,9 +332,9 @@ export function Stage() {
     const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith("image/"));
     for (const [i, f] of files.entries()) {
       try {
-        const img = await readImageFile(f);
-        useEditor.getState().addUpload({ id: crypto.randomUUID(), ...img });
-        void insertPayloadAt({ kind: "image", ...img }, x + i * 24, y + i * 24);
+        const asset = await getMediaStore().put(f);
+        useEditor.getState().addUpload(asset);
+        void insertPayloadAt({ kind: "image", src: asset.src, width: asset.width, height: asset.height }, x + i * 24, y + i * 24);
       } catch {
         /* skip unreadable files */
       }
@@ -315,7 +373,8 @@ export function Stage() {
           <div style={{ width: size.width, height: size.height, transform: `scale(${zoom})`, transformOrigin: "0 0" }}>
             <PageView page={page} width={size.width} height={size.height} interactive editingId={editingId} />
           </div>
-          {!drawing && <SelectionOverlay zoom={zoom} toPage={toPage} />}
+          {!drawing && !cropping && <SelectionOverlay zoom={zoom} toPage={toPage} />}
+          {cropping && <CropOverlay zoom={zoom} />}
           {drawing && <DrawLayer zoom={zoom} width={size.width} height={size.height} toPage={toPage} />}
           {marquee && (
             <div

@@ -10,6 +10,10 @@ import { TemplatesPanel } from "./panels/TemplatesPanel";
 import { PlaceholderPanel, ToolsPanel } from "./panels/MiscPanels";
 import { BrandPanel } from "./panels/BrandPanel";
 import { EffectsPanel, FontPanel } from "./panels/SidePanels";
+import { CropPanel, ImageEditPanel } from "./panels/ImagePanels";
+import { finishCrop } from "./imageActions";
+
+const SIDE_TITLES = { effects: "Effects", font: "Font", image: "Edit image", crop: "Crop" } as const;
 
 const TABS: { id: RailTab; label: string; Icon: React.ComponentType<{ size?: number }> }[] = [
   { id: "ai", label: "AI", Icon: Sparkles },
@@ -51,8 +55,9 @@ export function LeftRail() {
   const drawerOpen = useEditor((s) => s.drawerOpen);
   const sidePanel = useEditor((s) => s.sidePanel);
   const active = TABS.find((t) => t.id === railTab)!;
-  const title = sidePanel === "effects" ? "Effects" : sidePanel === "font" ? "Font" : active.label;
+  const title = sidePanel ? SIDE_TITLES[sidePanel] : active.label;
   const wide = !sidePanel && railTab === "brand";
+  const mid = !sidePanel && railTab === "templates";
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -95,14 +100,14 @@ export function LeftRail() {
           id="rail-panel"
           role={sidePanel ? "region" : "tabpanel"}
           aria-label={title}
-          className={cx("relative flex flex-col transition-[width]", wide ? "w-[560px]" : "w-[300px]")}
+          className={cx("relative flex flex-col transition-[width]", wide ? "w-[560px]" : mid || sidePanel === "image" || sidePanel === "crop" ? "w-[340px]" : "w-[300px]")}
         >
           <div className="flex h-12 shrink-0 items-center gap-2 px-4">
             {sidePanel && (
               <button
                 type="button"
                 aria-label={`Close ${title.toLowerCase()} panel`}
-                onClick={() => useEditor.getState().setSidePanel(null)}
+                onClick={() => (sidePanel === "crop" ? finishCrop(false) : useEditor.getState().setSidePanel(null))}
                 className="-ml-2 flex h-8 w-8 items-center justify-center rounded-md hover:bg-neutral-100"
               >
                 <ArrowLeft size={16} />
@@ -111,7 +116,17 @@ export function LeftRail() {
             <h2 className="text-sm font-semibold">{title}</h2>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-            {sidePanel === "effects" ? <EffectsPanel /> : sidePanel === "font" ? <FontPanel /> : <PanelBody tab={railTab} />}
+            {sidePanel === "effects" ? (
+              <EffectsPanel />
+            ) : sidePanel === "font" ? (
+              <FontPanel />
+            ) : sidePanel === "image" ? (
+              <ImageEditPanel />
+            ) : sidePanel === "crop" ? (
+              <CropPanel />
+            ) : (
+              <PanelBody tab={railTab} />
+            )}
           </div>
           <button
             type="button"

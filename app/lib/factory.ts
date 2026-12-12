@@ -3,7 +3,10 @@ import {
   SCHEMA_VERSION,
   type EditorDocument,
   type EditorElement,
+  type FrameElement,
+  type FrameMaskKind,
   type ImageElement,
+  type ImageFill,
   type Page,
   type PathElement,
   type ShapeElement,
@@ -14,6 +17,8 @@ import { escapeText } from "./sanitize";
 import { normalizeStroke, strokeWidthFor, type BrushSettings, type InkBrush } from "./draw";
 import { fontStack, nearestWeight, type FontPairing } from "./fonts";
 import { isLineLike } from "./shapes";
+import { DEFAULT_ADJUST, FULL_CROP } from "./imageFilters";
+import { FRAME_MASKS } from "./frames";
 
 export const newId = (prefix: string) => `${prefix}_${nanoid(10)}`;
 
@@ -159,11 +164,49 @@ export function createImage(src: string, naturalW: number, naturalH: number, cx:
   const height = Math.max(1, Math.round(naturalH * scale));
   return {
     ...base(cx - width / 2, cy - height / 2, width, height),
-    type: "image",
+    ...imageDefaults(),
     src,
+    naturalWidth: naturalW,
+    naturalHeight: naturalH,
+    lockAspect: true,
+  };
+}
+
+export function imageDefaults(): Omit<ImageElement, "id" | "x" | "y" | "width" | "height" | "rotation" | "opacity" | "locked" | "lockAspect" | "src"> {
+  return {
+    type: "image",
     fit: "cover",
     cornerRadius: 0,
+    flipX: false,
+    flipY: false,
+    crop: { ...FULL_CROP },
+    adjust: { ...DEFAULT_ADJUST },
+    filter: "none",
+    borderWidth: 0,
+    borderColor: "#111827",
+    borderStyle: "solid",
+  };
+}
+
+/** Image fill for a frame, centred and cover-fitted. */
+export function createImageFill(src: string, naturalWidth: number, naturalHeight: number): ImageFill {
+  return { src, naturalWidth, naturalHeight, scale: 1, focusX: 0.5, focusY: 0.5, flipX: false, flipY: false, adjust: { ...DEFAULT_ADJUST }, filter: "none" };
+}
+
+/** Empty frame (placeholder) of the given mask, centred at (cx, cy). */
+export function createFrame(mask: FrameMaskKind, cx: number, cy: number, props: Partial<FrameElement> = {}): FrameElement {
+  const def = FRAME_MASKS.find((m) => m.mask === mask) ?? FRAME_MASKS[0];
+  const width = props.width ?? def.width;
+  const height = props.height ?? def.height;
+  return {
+    ...base(cx - width / 2, cy - height / 2, width, height),
+    type: "frame",
+    name: def.label,
+    mask,
+    placeholder: "#d4d4d8",
+    chrome: def.chrome,
     lockAspect: true,
+    ...props,
   };
 }
 
