@@ -1,6 +1,6 @@
 {
   "schema": "editor-reconstruction-checklist/v1",
-  "generated": "2026-12-12",
+  "generated": "2026-12-14",
   "note": "Structured checklist used in place of build_reconstruction_obligation_ledger. That tool needs an authenticated evidence bundle plus reconstruction owners, fixtures and verifiers, and none exist before any code is written. Rebuild clean-room: no code, CSS, WASM, templates, fonts or media from the observed product.",
   "evidence": {
     "ev_targets": "ev_45cb517c4ff2c80293f6fae95e5eb7d54840f3603c5fdd4875babc379a569257",
@@ -44,6 +44,95 @@
         "ev_97b2dc7f984e03b4f54bcb80c5f64c98218fc4ec0cf1332a6464cd41e0369010",
         "ev_634bc9032afbf6e619ac1f5e4a1adb07d5a999db5a5717ff3a979778e9f62c03"
       ]
+    },
+    "batch4_export_present": {
+      "spec": "specs/parity/batch4-export-present.md",
+      "targets": "ev_f054e641fa4de2c636e9e109c6766b8d03b7ea3158d2ce800451af53980352e9",
+      "S1_share_popover": [
+        "ev_59419a1cfd2247610d8a3ff8c68b5d0f7cd892e60f7c14178eb5c29fcad09de0",
+        "ev_29b75ff2721089c7db0caf8bcaf33efbd1463c4db909534f7d5924a8e563f0be"
+      ],
+      "S2_download_panel": [
+        "ev_defdc7c659d6bc586a0a8307311bb02b23e88ab0d2af56fcce0708373f1d7699",
+        "ev_13eaa723e1c7252009b2f965b6117105f7aa88adfd3bcaff34443ff36c278fdb"
+      ],
+      "S3_present_menu": [
+        "ev_4c7a3429577156f113dd21e33a0024ab373f6319836a083f7299e6edb6d507c7",
+        "ev_6b23dcc46f68dbffa5ca75d296a65d5ae166f88db66e2e118ad08a36a59e4ed4"
+      ]
+    },
+    "batch4a_pro_canvas": {
+      "spec": "specs/parity/batch4a-pro-canvas.md",
+      "targets": "ev_a7d02a07b1ac5b2ae1b774e7be85dbcc7e6434400962fb8df54150caefe39d6a",
+      "S1_rulers_and_guides_menu": [
+        "ev_8d3e2e9f053243b676ba29bd9d4422646eb830fddf5a66d9c2e20a6f52058c10",
+        "ev_c2dfd86c2b6f0ddb42b2fd635ab9a431a2a0ab09e0fe41a4f8d1adca4f01256f"
+      ],
+      "S2_resize_popover": [
+        "ev_99990479805363a42415474d4d7d6f4d4fa29baf5982064c8a64434f61b2b380",
+        "ev_cdafa74f6b4d143c186b0e28bcc2c7ac15344654f7387bfd555567e0b7c97931"
+      ],
+      "S3_shadows_drop": [
+        "ev_f5d62c16f64a44342adc6fc6091581be9a2c129e240587c46d2662c559e0260c",
+        "ev_c1a8621042d2cdefe75611208073e27b17c5b6d1782e3350693707463586e6c1"
+      ],
+      "S3b_shadows_outline": [
+        "ev_d23b621a8a66d94061e56a6ab38b5684fa856744638002ad9825e79008ff2c01",
+        "ev_158dd384f1d84513f6249711417bc94636b5fc3c21d542b391d0edb4bcf1f4c5"
+      ],
+      "S4_notes_timer": [
+        "ev_4a4645c519f10185e85f69ae11009f9300038ad568b2153e51cac42646d9de9e",
+        "ev_0c18063b8fdd2068c9468b3d7b446abc53f5ec8b7f8469463ba0bb038b3e927a"
+      ],
+      "S4b_grid_view": [
+        "ev_4863198ccbe96e7130f2e40e30325f79b78af4ab3af4ca05be9f3b951494ada3",
+        "ev_6700267a304e2e3624d460c6d358215c98e1e08b1476393fe2aad86b5d2c39b3"
+      ],
+      "S5_comments": [
+        "ev_af0186aca53b7ac14e3b27629cab82330dd6b83efffdc570ff9bf94702b7d95a",
+        "ev_79fa4b9c5b73a16316e39c7a2926f8d18494cbac29ee17e4ea0a1c6fe2591736"
+      ],
+      "S5b_copy_style": [
+        "(accessibility capture failed: disk full)",
+        "ev_8e7495c0ed79aded340428eafa286faf38b7d2ad875d42394e887a35243a8184"
+      ]
+    },
+    "batch4b_tables_grids_charts": {
+      "spec": "specs/parity/batch4b-tables-grids-charts.md",
+      "targets": "ev_042c05ceeedc7007a9eb920731c3950b26b4b49016cfa9efb791ebb4d5fbe123",
+      "S1_table_more_menu": [
+        "ev_f95f3026e56ffbb3e4948b1cdd747c14a62bdfbacea50feded98fbee9d50158b",
+        "ev_101d84594a5b8ac5a61bff182c38ef7344fb7b1959a205c0d4ac558edd37e975"
+      ],
+      "S2_grids_list": [
+        "ev_324db5dedce355eee0e4be024a6954e4d52ffe1effb17d92fc2ef4e322858c43",
+        "ev_61ad3030bcec08bde76e0179a7755c8dd6b4fc3d172d31084c46a8ac25ffd05c"
+      ],
+      "S2b_grid_slot_selected": [
+        "ev_ed2eb5b406f2fdbf9d13cd59c6ac38c676f31e0f11eb1e3ccc731d28f0ddbff1",
+        "ev_1927404cb3199529e7b4dffd4d5b9900d21cd6e97ee70b2b68af34d5127e072e"
+      ],
+      "S3_chart_data_tab": [
+        "ev_2f1e4a1b497710580d2db602dfd88d283a991a9fb72abcc776f2e83e09ec0b05",
+        "ev_ac7f0317adbf6275d413cb58f4bd8e00fcff4d2c82d359fde5541fd036ce9f93"
+      ],
+      "S4_chart_customise_tab": [
+        "ev_959bfa8b7cc749386e36f272e09320eead15362f9315015368546ed1856d7af0",
+        "ev_42703cf9fbf82b6bfff70c60dc3a47c5fa466df319ab4b9fa81c5b3353b3f560"
+      ],
+      "S4b_table_border_popover": [
+        "ev_10dbc28d9e6167305173a47e583b74297f3edf6512871adf9a51073f916e97de",
+        "ev_944a1f6fcb0ac1435cafca05a5cc277afc092558226a48b3b508bdceb0bbae53"
+      ],
+      "S4c_table_border_style": [
+        "ev_898a0ad4a2bc60542eef7cb5d49f2f305c0b0514c4b94ff84a8d9756907b46c7",
+        "ev_c4019bf8bdbbc816b000610e71c4fc0671141cb81f4b9933ff06de874611edd5"
+      ]
+    },
+    "batch4b2_chart_library": {
+      "spec": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "basis": "Clean-room build from the 4B-2 brief and the 4B chart observations (batch4b_tables_grids_charts); no new captures of the reference app.",
+      "contact_sheet": "all 24 library entries screenshotted on the production build and reviewed for clipping and legibility (horizontal-bar labels, scatter/bubble domains and funnel stages fixed after review)"
     }
   },
   "status_values": [
@@ -566,16 +655,20 @@
       "family": "present",
       "title": "Fullscreen present mode, keyboard paging, speaker notes, timer",
       "priority": "P1",
-      "evidence": "Present, fullscreenchange, Notes, Show timer",
+      "evidence": "specs/parity/batch4-export-present.md §1, §4, §5.5",
       "acceptance": [
-        "Fullscreen API with fallback"
+        "Fullscreen API with fallback",
+        "ArrowRight/ArrowLeft/Space/Esc (+PageUp/PageDown/Home/End), click zones",
+        "slide counter and hover controls that fade when idle",
+        "split Present menu: Full screen / Client view"
       ],
       "deps": [
         "canvas.stage"
       ],
       "status": "in_progress",
-      "notes": "Fullscreen, keyboard/click paging, Esc exits; notes editor in the bottom bar. Timer and presenter view not started.",
-      "milestone": "M1"
+      "notes": "Presentation component shared by the editor and /view: fullscreen, keyboard and click paging, aria-live slide announcements, toolbar with Previous/Next/Exit and n / N counter, hidden after 2.5 s idle. Presenter view and timer not started.",
+      "milestone": "M1",
+      "batch": "B4"
     },
     {
       "id": "persist.autosave",
@@ -625,14 +718,16 @@
       "family": "backend",
       "title": "Share dialog: link roles (view/comment/edit), invite",
       "priority": "P1",
-      "evidence": "menuitem 'Share'",
+      "evidence": "specs/parity/batch4-export-present.md §2, §5.1",
       "acceptance": [
         "row-level security enforced"
       ],
       "deps": [
         "backend.auth"
       ],
-      "status": "todo"
+      "status": "in_progress",
+      "batch": "B4",
+      "notes": "Share popover built (Copy view-only link, Download, Present, View-only link, PowerPoint, Backup JSON, Import JSON). The link is a local-storage snapshot for now; access roles, invites and row-level security need backend.auth (Batch 5)."
     },
     {
       "id": "backend.auth",
@@ -705,28 +800,42 @@
     {
       "id": "export.raster_pdf",
       "family": "export",
-      "title": "PNG/JPG/PDF export via headless Chromium worker queue",
+      "title": "PNG/JPG/PDF export (client-side SVG foreignObject raster; zip bundling; compressed/print PDF)",
       "priority": "P1",
-      "evidence": "File menu",
+      "evidence": "specs/parity/batch4-export-present.md §3, §5.2-5.3",
       "acceptance": [
+        "PNG/JPG at 1x-3x, JPG quality, transparent PNG, page selection",
+        "multi-page PNG/JPG bundled as .zip",
+        "PDF Compressed vs High quality presets with page selection",
+        "fonts (embedded Google @font-face), text effects/curve, draw paths, crop, CSS filters and clipPath frames render as in the editor",
         "pixel diff under 1% versus the editor"
       ],
       "deps": [
         "canvas.stage"
       ],
-      "status": "todo"
+      "status": "done",
+      "batch": "B4",
+      "notes": "lib/render.ts mounts PageView off-screen, waits for document.fonts.ready + image decode, inlines images and same-origin CSS, embeds only the used Google font faces as data URLs, and rasterizes an SVG foreignObject at the chosen scale (capped by safeScale). lib/export.ts orchestrates with progress + cancel; lib/exportFormats.ts builds PDF (pdf-lib, JPEG pages, px*0.75 pt) and ZIP (jszip). Smoke D8: exported PNG vs the on-screen 1:1 render mean diff 0.12/255. Not a headless worker queue: the export runs in the user's browser (server worker deferred). PDF pages are raster, not vector text."
     },
     {
       "id": "export.pptx",
       "family": "export",
-      "title": "PPTX export (PptxGenJS)",
+      "title": "Editable PPTX export (PptxGenJS)",
       "priority": "P2",
-      "evidence": "-",
-      "acceptance": [],
+      "evidence": "specs/parity/batch4-export-present.md §5.4",
+      "acceptance": [
+        "one slide per page, slide size = design size",
+        "plain/shadow text as editable text boxes with runs, lists, fonts",
+        "rect/roundRect/ellipse/triangle/diamond/line/arrow as native shapes",
+        "everything else (curved/effect text, gradients, stars, images, frames, SVG, paths) as padded PNG pictures",
+        "speaker notes kept"
+      ],
       "deps": [
         "model.document"
       ],
-      "status": "todo"
+      "status": "done",
+      "batch": "B4",
+      "notes": "pptxPlan decides native vs picture per element; buildPptx is pure and takes a rasterizer, so unit tests check the XML (txBox, a:t runs, prstGeom, srgbClr, rot, notes, sldSz). Fonts are referenced by name, not embedded, so PowerPoint substitutes fonts it does not have."
     },
     {
       "id": "export.video",
@@ -809,7 +918,7 @@
       ],
       "status": "done",
       "milestone": "M1",
-      "notes": "Top bar File menu and Tools panel. Covered by unit and smoke tests."
+      "notes": "Top bar File menu and Tools panel. Covered by unit and smoke tests. B4: also reachable from the Share popover (Backup JSON / Import JSON) and the Download file type JSON."
     },
     {
       "id": "element.svg",
@@ -904,6 +1013,493 @@
       "status": "done",
       "batch": "B3",
       "notes": "FrameElement (schema) with mask circle/rounded/arch/hexagon/star/polaroid/laptop/phone. Rendered as an SVG clipPath hole with chrome paths. The image is cover-fitted, then scaled (1-5x) and panned by focal point. Double-click or \"Adjust position\" enters position mode (drag to pan, zoom slider, Esc/Enter exits). Drop an image or upload on a frame to fill it."
+    },
+    {
+      "id": "view.client",
+      "family": "present",
+      "title": "Client view-only route /view: no editor chrome, zoom, page switcher, optional Download PDF",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4-export-present.md §5.6",
+      "acceptance": [
+        "loads from local storage or ?preview=1 snapshot, re-validated and sanitized",
+        "responsive fit + zoom 25-200%, page switcher, thumbnails, keyboard",
+        "Download PDF button (hidden with ?download=0)",
+        "ViewSource seam for /view/[driveFileId] in Batch 5"
+      ],
+      "deps": [
+        "model.document",
+        "export.raster_pdf",
+        "present.mode"
+      ],
+      "status": "done",
+      "batch": "B4",
+      "notes": "app/view/page.tsx (noindex) + components/viewer. lib/viewSource.ts has local, preview and a driveViewSource stub that rejects with a Batch 5 message."
+    },
+    {
+      "id": "ui.share_download",
+      "family": "chrome",
+      "title": "Share popover + Download panel (file type listbox, presets, size/quality, page selector, progress)",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4-export-present.md §2-3, §5.1-5.2",
+      "acceptance": [
+        "about 440 px wide, right-aligned under the Share button",
+        "File type combobox/listbox with PDF suggested, PPTX, PNG, JPG, JSON",
+        "progress bar with Cancel; result size shown",
+        "Esc and outside click dismiss; editor shortcuts blocked inside"
+      ],
+      "deps": [
+        "export.raster_pdf",
+        "export.pptx",
+        "io.json"
+      ],
+      "status": "done",
+      "batch": "B4"
+    },
+    {
+      "id": "schema.batch4a",
+      "family": "model",
+      "title": "Schema: element shadow, page guides and comment threads (schemaVersion 1, zod defaults)",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4a-pro-canvas.md §1, §3, §6",
+      "acceptance": [
+        "old documents parse with shadow none, guides [] and comments []",
+        "shadow values 0–100; comment bodies 1–5000 chars, plain text",
+        "specs/document.schema.json regenerated"
+      ],
+      "deps": [
+        "io.json"
+      ],
+      "status": "done",
+      "batch": "B4A"
+    },
+    {
+      "id": "ui.rulers_guides",
+      "family": "canvas",
+      "title": "Rulers (px/in/mm/cm), draggable guides, margins and print bleed",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4a-pro-canvas.md §1",
+      "acceptance": [
+        "File > Rulers and guides submenu: Show rulers and guides (Shift+R, checkbox), Add guides…, Show margins, Show print bleed",
+        "drag from a ruler creates a guide; double-click, Delete or dragging off the page removes it; each is one undo step",
+        "moving elements snap to guides",
+        "margins/bleed/guides are stage overlays, absent from PNG/JPG/PDF/PPTX",
+        "view prefs persist per browser"
+      ],
+      "deps": [
+        "canvas.snap"
+      ],
+      "status": "done",
+      "batch": "B4A"
+    },
+    {
+      "id": "ui.magic_resize",
+      "family": "chrome",
+      "title": "Resize popover with presets, custom W×H, units, aspect lock, orientation and Scale content to fit",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4a-pro-canvas.md §2",
+      "acceptance": [
+        "presets 16:9, 1:1, 9:16, A4 portrait/landscape, poster, Facebook cover; search filters",
+        "content scaled uniformly and centred, text size/stroke/radius/guides scaled",
+        "one undo step"
+      ],
+      "deps": [
+        "schema.batch4a"
+      ],
+      "status": "done",
+      "batch": "B4A"
+    },
+    {
+      "id": "ui.copy_style",
+      "family": "canvas",
+      "title": "Copy style (format painter): Style button and Ctrl+Alt+C",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4a-pro-canvas.md §7",
+      "acceptance": [
+        "copies font, size, colour, effects, fill, border, corner radius, shadow and opacity",
+        "next click on a compatible element pastes (one undo step) and disarms; locked elements refused",
+        "Esc or an empty-canvas click cancels; status chip while armed"
+      ],
+      "deps": [
+        "schema.batch4a"
+      ],
+      "status": "done",
+      "batch": "B4A"
+    },
+    {
+      "id": "render.shadows",
+      "family": "render",
+      "title": "Element and image shadows: Glow, Drop, Outline, Curved",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4a-pro-canvas.md §3",
+      "acceptance": [
+        "Shadows panel (shapes/graphics/drawings/frames) and Edit image > Shadows",
+        "Drop: Blur amount, Angle, Distance, Colour, Intensity; Glow/Outline: Size, Colour, Intensity; Curved: Size, Blur, Colour, Intensity",
+        "Compare (hold down) previews without the shadow"
+      ],
+      "deps": [
+        "schema.batch4a"
+      ],
+      "status": "done",
+      "batch": "B4A"
+    },
+    {
+      "id": "export.shadows",
+      "family": "export",
+      "title": "Shadows in PNG/JPG/PDF/PPTX exports",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4a-pro-canvas.md §3",
+      "acceptance": [
+        "raster exports use the same CSS render (smoke pixel check on the exported PNG)",
+        "PPTX: drop shadow maps to a native outer shadow; glow/outline/curved rasterize with padding grown by the shadow extent"
+      ],
+      "deps": [
+        "render.shadows",
+        "export.raster_pdf",
+        "export.pptx"
+      ],
+      "status": "done",
+      "batch": "B4A"
+    },
+    {
+      "id": "ui.grid_view",
+      "family": "chrome",
+      "title": "Full-screen Grid view: drag to reorder, add / duplicate / delete / move pages",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4a-pro-canvas.md §5",
+      "acceptance": [
+        "bottom-bar Grid view / Close grid view; Esc closes",
+        "toolbar Add page, Duplicate page, Delete page, Move left/right; arrows and Enter",
+        "each page operation is one undo step"
+      ],
+      "deps": [],
+      "status": "done",
+      "batch": "B4A"
+    },
+    {
+      "id": "ui.notes",
+      "family": "chrome",
+      "title": "Notes panel synced with speaker notes (Present N toggle, PPTX notes, Download notes)",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4a-pro-canvas.md §4",
+      "acceptance": [
+        "left-panel slot: page title, font size, Download notes, 5,000-character limit, page time at 140 wpm",
+        "Present: N toggles a speaker-notes pane; the client /view never shows notes",
+        "typing coalesces into one undo step"
+      ],
+      "deps": [
+        "export.pptx"
+      ],
+      "status": "done",
+      "batch": "B4A"
+    },
+    {
+      "id": "ui.timer",
+      "family": "chrome",
+      "title": "Countdown timer in the bottom bar with play / pause / reset",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4a-pro-canvas.md §4",
+      "acceptance": [
+        "default 05:00, editable minutes/seconds, ±1 minute, max 99:59",
+        "shown while presenting when visible or running",
+        "view state only, never in the document or history"
+      ],
+      "deps": [],
+      "status": "done",
+      "batch": "B4A"
+    },
+    {
+      "id": "ui.comments",
+      "family": "collab",
+      "title": "Comments: per-element threads with add, reply, resolve, delete",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4a-pro-canvas.md §6",
+      "acceptance": [
+        "toolbar Comment and Ctrl+Alt+N; avatar marker top-right of the element; card with Previous/Next \"n / N\"",
+        "plain-text bodies rendered as text nodes; Submit reply disabled while empty",
+        "stored in page.comments (author, createdAt, resolved, replies) for Drive sync in Batch 5; each action one undo step",
+        "top bar View all comments with an open-thread badge"
+      ],
+      "deps": [
+        "schema.batch4a"
+      ],
+      "status": "done",
+      "batch": "B4A"
+    },
+    {
+      "id": "schema.batch4b",
+      "family": "model",
+      "title": "Schema: table, grid and chart element types (additive, schemaVersion 1)",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §4",
+      "acceptance": [
+        "TableElement / GridElement / ChartElement join the discriminated union with defaults; old documents parse unchanged",
+        "limits: tables 30 × 20, grids 12 slots, charts 50 rows × 8 series",
+        "specs/document.schema.json regenerated",
+        "grid slot image sources validated on JSON import and paste"
+      ],
+      "deps": [],
+      "status": "done",
+      "batch": "B4B"
+    },
+    {
+      "id": "table.insert",
+      "family": "tables",
+      "title": "Elements › Tables: 7 presets (3×3, 4×4, 3×4, header row, striped, header column, minimal)",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §1",
+      "acceptance": [
+        "click or drag to insert; sized to fit the page",
+        "header presets: dark fill, white bold 'Heading n'"
+      ],
+      "deps": [
+        "schema.batch4b"
+      ],
+      "status": "done",
+      "batch": "B4B"
+    },
+    {
+      "id": "table.edit",
+      "family": "tables",
+      "title": "Cell editing: double-click edits in place; Tab / Shift+Tab move; Tab on the last cell adds a row",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §1",
+      "acceptance": [
+        "plain text rendered as text nodes",
+        "typing in one cell coalesces into one undo step",
+        "Esc leaves editing; Enter / F2 starts it from a cell selection"
+      ],
+      "deps": [
+        "table.insert"
+      ],
+      "status": "done",
+      "batch": "B4B"
+    },
+    {
+      "id": "table.structure",
+      "family": "tables",
+      "title": "Rows / columns: add, delete, move; merge / unmerge; drag interior lines to resize",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §1, §5",
+      "acceptance": [
+        "merges shift and shrink with row / column insert and delete; moves across a merge are refused",
+        "merge keeps the anchor and joins texts with newlines",
+        "line drag is one gesture = one undo step; tracks keep ≥ 4 %"
+      ],
+      "deps": [
+        "table.insert"
+      ],
+      "status": "done",
+      "batch": "B4B"
+    },
+    {
+      "id": "table.style",
+      "family": "tables",
+      "title": "Cell fill, text colour, bold, italic, alignment; Border popover (9 scopes, colour, 5 patterns, weight 0–10); Spacing (padding 0–40)",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §1",
+      "acceptance": [
+        "styles apply to the selected cells, or to all cells",
+        "each change is one undo step (sliders and colours coalesce)"
+      ],
+      "deps": [
+        "table.insert"
+      ],
+      "status": "done",
+      "batch": "B4B"
+    },
+    {
+      "id": "grid.layouts",
+      "family": "grids",
+      "title": "Elements › Grids: 12 layouts named 'Grid, N cells'; a new grid fills the page",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §2",
+      "acceptance": [
+        "gap between slots only; outer edge flush",
+        "corner rounding applies to every slot"
+      ],
+      "deps": [
+        "schema.batch4b"
+      ],
+      "status": "done",
+      "batch": "B4B"
+    },
+    {
+      "id": "grid.slots",
+      "family": "grids",
+      "title": "Slots: select, drop or click-to-assign images, Replace, Detach image, Clear slot, pan / zoom",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §2, §5",
+      "acceptance": [
+        "dropping on a slot fills it and adds no element",
+        "double-click a filled slot pans; zoom 100–500 %; Enter / Esc leave",
+        "each action or gesture is one undo step"
+      ],
+      "deps": [
+        "grid.layouts"
+      ],
+      "status": "done",
+      "batch": "B4B"
+    },
+    {
+      "id": "chart.render",
+      "family": "charts",
+      "title": "Charts: bar, horizontal bar, stacked bar, line, area, pie, donut as deterministic SVG",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §3",
+      "acceptance": [
+        "nice ticks 1-2-2.5-5; text as <text> nodes",
+        "the same input gives the same scene (unit-tested for every type)"
+      ],
+      "deps": [
+        "schema.batch4b"
+      ],
+      "status": "done",
+      "batch": "B4B"
+    },
+    {
+      "id": "chart.panel",
+      "family": "charts",
+      "title": "Chart panel: type switcher; Data tab (grid edit, add / remove rows and series, CSV / TSV import, swap, clear); Settings tab",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §3, §5",
+      "acceptance": [
+        "Settings: series / slice colours, legend, data labels, grid lines, axis labels, title, font size, rounded corners, bar spacing, donut hole, smooth lines, background",
+        "each edit is one undo step (typing coalesces)"
+      ],
+      "deps": [
+        "chart.render"
+      ],
+      "status": "done",
+      "batch": "B4B"
+    },
+    {
+      "id": "export.batch4b",
+      "family": "export",
+      "title": "Tables, grids and charts in PNG / JPG / PDF, PPTX, /view and Present",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §4, §5",
+      "acceptance": [
+        "the raster exports use the shared DOM render (pixel-checked in the PNG smoke)",
+        "PPTX: native table (spans, fills, borders; dots map to dash); grids and charts as pictures (chart alt text = data summary)",
+        "/view and Present render read-only with no editing affordances",
+        "magic resize scales table text, padding and borders, and grid gaps; copy style covers all three"
+      ],
+      "deps": [
+        "table.style",
+        "grid.slots",
+        "chart.panel"
+      ],
+      "status": "done",
+      "batch": "B4B"
+    },
+    {
+      "id": "charts.library_categories",
+      "family": "charts",
+      "title": "Elements → Charts: categorised library with live SVG previews",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "acceptance": [
+        "root Charts row (one preview per category, horizontal scroll) + See all → ← Charts view",
+        "8 categories / 24 entries exactly as the brief lists (unit + smoke G1)",
+        "per-category See all adds themed variants (smoke G2)"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "charts.library_search_start",
+      "family": "charts",
+      "title": "Search charts and Start with data",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "acceptance": [
+        "search by label/type/keyword (gauge → Semi-donut, spider → Radar)",
+        "Start with data inserts a bar chart and opens the Data tab (smoke G4)"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "charts.types_20",
+      "family": "charts",
+      "title": "20 deterministic chart types",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "acceptance": [
+        "semi-donut, scatter, bubble, treemap, packed circles, progress ring, radial progress, progress bar, histogram, funnel, radar added to the 4B types",
+        "every preset × theme scene is deterministic and NaN-free, also with empty data (unit)"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "charts.type_switch",
+      "family": "charts",
+      "title": "Type dropdown keeps data",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "acceptance": [
+        "optgroups by category, all 20 types",
+        "switching changes only chartType: data kept, one undo step (unit + smoke G5)"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "charts.themes",
+      "family": "charts",
+      "title": "9 one-click colour themes",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "acceptance": [
+        "Classic, Pastel, Vibrant, Monochrome, Corporate navy, Warm sunset, Forest, Dark contrast, Ocean",
+        "applying recolours series/rows + background + text in one undo step; gauge tracks stay neutral (unit + smoke G6)"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "charts.style_toggles",
+      "family": "charts",
+      "title": "Per-type style controls",
+      "priority": "P1",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "acceptance": [
+        "fill solid/gradient/tint, rounded corners, bar spacing, smooth vs straight, line style, show points, filled vs outlined points, donut thickness, slice separation, progress value + max",
+        "only shown where they apply; each a single undo step (smoke G6)"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "charts.label_clipping",
+      "family": "charts",
+      "title": "Pie / donut / gauge labels never clip",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "acceptance": [
+        "per-slice radius from label width at the slice mid-angle + per-label clamping",
+        "unit bounds test with long labels; smoke checks on-screen text boxes inside the element (G7)"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "charts.schema_backcompat",
+      "family": "charts",
+      "title": "Schema stays version 1",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "acceptance": [
+        "new fields defaulted (lineStyle, markers, pointStyle, fillStyle, explode, progressMax, palette); a 4B chart parses unchanged (unit)",
+        "specs/document.schema.json regenerated"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "export.batch4b2",
+      "family": "export",
+      "title": "New chart types in every output",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "acceptance": [
+        "canvas, /view, Present (smoke G9)",
+        "PNG pixels and PPTX picture with data-summary alt text per chart (smoke G8)"
+      ],
+      "status": "done"
     }
   ],
   "unknowns": [
@@ -966,6 +1562,87 @@
         "Transparency and Position popovers, filter parameters and AI/paid image tools were not captured (see spec \"Not captured\")",
         "canvas/PDF raster export is not built yet (export.raster_pdf); adjustToCssFilter is ready for ctx.filter",
         "Drive media store is a stub seam until Batch 5"
+      ]
+    },
+    "B4": {
+      "title": "Batch 4: Export engine (PNG, JPG, compressed PDF, editable PPTX, JSON) + Present and client view-only mode",
+      "completed": "2026-12-12",
+      "spec": "specs/parity/batch4-export-present.md",
+      "verification": [
+        "npm run typecheck",
+        "npm run lint",
+        "npm test (111 unit tests: 86 earlier + 25 Batch 4, checking PNG/JPG/PDF/ZIP/PPTX signatures and structure)",
+        "schema unchanged (schemaVersion 1); no npm run schema needed",
+        "npm run build + next start -p 3101 + node scripts/smoke.mjs (112 browser checks: 83 earlier, M1 Present selector made exact, + 29 Batch 4 incl. a pixel comparison of the exported PNG against the live render)"
+      ],
+      "not_done": [
+        "Presenter view, presentation timer and the Canva-only Download options (MP4, GIF, SVG, colour profile, flatten PDF) are not built",
+        "PDF pages are raster images (text not selectable); vector PDF is deferred",
+        "PPTX does not embed fonts",
+        "The view-only link works only in the same browser until Drive sharing (Batch 5: /view/[driveFileId])",
+        "npm audit: 2 high findings in image-size (a pptxgenjs dependency, Node-only image parsers); the browser bundle excludes it through pptxgenjs's browser field",
+        "Not captured: PNG/JPG option panes, the multi-page selector, the live presentation and the access listbox (see spec)"
+      ]
+    },
+    "B4A": {
+      "title": "Batch 4A: Pro canvas tools (rulers/guides/margins/bleed, magic resize, copy style, shadows, grid view, notes, timer, comments)",
+      "completed": "2026-12-12",
+      "spec": "specs/parity/batch4a-pro-canvas.md",
+      "verification": [
+        "npm run typecheck",
+        "npm run lint",
+        "npm test (141 unit tests: 111 earlier + 30 Batch 4A, incl. schema back-compat, one undo step per action, shadow maths, PPTX shadow mapping)",
+        "npm run schema (specs/document.schema.json regenerated; schemaVersion stays 1)",
+        "npm run build + next start -p 3101 + node scripts/smoke.mjs (165 browser checks: 112 earlier + 53 Batch 4A incl. a pixel check that the drop shadow is in the exported PNG and the margin overlay is not; B4 font check now waits for the applied family)"
+      ],
+      "not_done": [
+        "Page lift, Angled and Backdrop shadow styles (seen in the panel) are not built; text keeps its Batch 2 Effects shadow",
+        "Copy & resize (duplicate into a new size) deferred to Batch 5 with Drive",
+        "Comments are local and single-author (\"You\"): no @mentions, reactions or notifications until Batch 5 sync",
+        "Notes generation (AI presenter notes) not built",
+        "Not captured: S5b copy-style accessibility tree (disk full), Resize preset list (failed to load in the reference), grid-view drag/hover with several pages"
+      ]
+    },
+    "B4B": {
+      "title": "Batch 4B: Editable tables, multi-slot photo grids and live data charts",
+      "completed": "2026-12-14",
+      "spec": "specs/parity/batch4b-tables-grids-charts.md",
+      "verification": [
+        "npm run typecheck",
+        "npm run lint",
+        "npm test (166 unit tests: 141 earlier + 25 Batch 4B: schema defaults and back-compat, table ops with merges, border scopes, grid slot geometry, chart ticks, CSV parsing and scene determinism, one undo step per action, PPTX table rows)",
+        "npm run schema (specs/document.schema.json regenerated; schemaVersion stays 1)",
+        "npm run build + next start -p 3101 + node scripts/smoke.mjs (189 browser checks: 165 earlier + 24 Batch 4B, incl. PNG pixel checks for a grid slot image, table border and donut, a PPTX native table with a merged span, and Present + /view rendering)"
+      ],
+      "not_done": [
+        "Tables: the on-canvas '+' row / column buttons and 'Size row / column to content' are not built; rows do not auto-grow while typing",
+        "Charts: pasting CSV straight into a data cell is not built (use Import data); no secondary axis, tooltips, subtitle or source line; Canva's other chart kinds (scatter, radial, progress, etc.) are out of scope",
+        "Grids: no drag-to-swap between slots; no filter / adjust UI for slot images (slots are filled without filters)",
+        "Not captured: the table and grid Spacing popovers (closed before capture); the padding / gap ranges are chosen"
+      ]
+    },
+    "B4B2": {
+      "title": "Batch 4B-2: Full chart library and design presets",
+      "completed": "2026-12-14",
+      "spec": "specs/parity/batch4b-tables-grids-charts.md §6",
+      "verification": [
+        "npm run typecheck",
+        "npm run lint",
+        "npm test (180 unit tests: 166 earlier + 14 in tests/batch4b2.test.ts)",
+        "npm run schema (specs/document.schema.json regenerated)",
+        "npm run build",
+        "node scripts/smoke.mjs http://localhost:3101 (208/208: 189 earlier + 19 Batch 4B-2 checks G1–G9; F1/F6 updated for the categorised drawer)"
+      ],
+      "obligations": [
+        "charts.library_categories",
+        "charts.library_search_start",
+        "charts.types_20",
+        "charts.type_switch",
+        "charts.themes",
+        "charts.style_toggles",
+        "charts.label_clipping",
+        "charts.schema_backcompat",
+        "export.batch4b2"
       ]
     }
   }

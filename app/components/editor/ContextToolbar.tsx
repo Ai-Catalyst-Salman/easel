@@ -30,7 +30,9 @@ import { displayName, hasBold, hasItalic, nearestWeight } from "@/lib/fonts";
 import { isLineLike } from "@/lib/shapes";
 import { applyList, sliderGesture } from "./actions";
 import { ColorButton as ColorSwatch, Divider, IconButton, Popover, SliderField, cx } from "./ui";
-import { FrameToolbar, ImageToolbar } from "./ImageToolbar";
+import { FrameToolbar, ImageToolbar, PositionControl, TransparencyControl } from "./ImageToolbar";
+import { ChartToolbar, GridToolbar, TableToolbar } from "./DataToolbars";
+import { CommentButton, CopyStyleButton, ShadowsButton } from "./ProButtons";
 
 function NumberField({ label, short, value, min, max, step = 1, onChange, suffix }: { label: string; short?: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void; suffix?: string }) {
   return (
@@ -81,6 +83,27 @@ export function ContextToolbar() {
   const locked = selected.every((e) => e.locked);
   const editing = editingId !== null;
 
+  // Batch 4B: tables, photo grids and charts get their own toolbars.
+  if (selected.length === 1 && (first.type === "table" || first.type === "grid" || first.type === "chart")) {
+    return (
+      <Shell>
+        {first.type === "table" && <TableToolbar el={first} update={update} />}
+        {first.type === "grid" && <GridToolbar el={first} update={update} />}
+        {first.type === "chart" && <ChartToolbar el={first} open={sidePanel === "chart"} />}
+        <TransparencyControl el={first} update={update} />
+        <PositionControl />
+        <ShadowsButton />
+        <CopyStyleButton />
+        <IconButton label={locked ? "Unlock" : "Lock"} active={locked} onClick={() => update({ locked: !locked })}>
+          {locked ? <Lock size={16} /> : <Unlock size={16} />}
+        </IconButton>
+        <IconButton label="Duplicate (Ctrl+D)" onClick={() => s().duplicateSelected()}><Copy size={16} /></IconButton>
+        <IconButton label="Delete (Del)" onClick={() => s().deleteSelected()}><Trash2 size={16} /></IconButton>
+        <CommentButton />
+      </Shell>
+    );
+  }
+
   // Batch 3: images and frames get the captured image toolbar (Transparency and Position live in popovers).
   if (selected.length === 1 && (first.type === "image" || first.type === "frame")) {
     if (cropping) return null; // crop mode hides the floating toolbar (parity §3)
@@ -91,6 +114,8 @@ export function ContextToolbar() {
         ) : (
           <FrameToolbar el={first} update={update} editOpen={sidePanel === "image"} />
         )}
+        {first.type === "frame" && <ShadowsButton />}
+        <CopyStyleButton />
         <IconButton label={first.lockAspect ? "Aspect ratio locked" : "Aspect ratio free"} active={first.lockAspect} onClick={() => update({ lockAspect: !first.lockAspect })}>
           <span className="text-xs">1:1</span>
         </IconButton>
@@ -99,6 +124,7 @@ export function ContextToolbar() {
         </IconButton>
         <IconButton label="Duplicate (Ctrl+D)" onClick={() => s().duplicateSelected()}><Copy size={16} /></IconButton>
         <IconButton label="Delete (Del)" onClick={() => s().deleteSelected()}><Trash2 size={16} /></IconButton>
+        <CommentButton />
       </Shell>
     );
   }
@@ -126,6 +152,8 @@ export function ContextToolbar() {
       )}
 
 
+      {allType !== "text" && !selected.some((e) => e.type === "text") && <ShadowsButton />}
+      {selected.length === 1 && <CopyStyleButton />}
       {allType !== "text" && (
         <IconButton label={first.lockAspect ? "Aspect ratio locked" : "Aspect ratio free"} active={first.lockAspect} onClick={() => update({ lockAspect: !first.lockAspect })}>
           <span className="text-xs">1:1</span>
@@ -157,13 +185,15 @@ export function ContextToolbar() {
       </IconButton>
       <IconButton label="Duplicate (Ctrl+D)" onClick={() => s().duplicateSelected()}><Copy size={16} /></IconButton>
       <IconButton label="Delete (Del)" onClick={() => s().deleteSelected()}><Trash2 size={16} /></IconButton>
+      {selected.length === 1 && <CommentButton />}
     </Shell>
   );
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const rulers = useEditor((st) => st.view.rulers);
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
+    <div className={cx("pointer-events-none absolute inset-x-0 z-30 flex justify-center px-4", rulers ? "top-8" : "top-3")}>
       <div role="toolbar" aria-label="Selection toolbar" className="pointer-events-auto flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-neutral-200 bg-white px-2 py-1 shadow-lg">
         {children}
       </div>

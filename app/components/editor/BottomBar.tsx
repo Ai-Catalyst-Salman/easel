@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { Maximize, PanelBottom, StickyNote } from "lucide-react";
-import { useActivePage, useEditor } from "@/store/editor";
+import { Grid2x2, Maximize, PanelBottom, StickyNote, Timer } from "lucide-react";
+import { useEditor } from "@/store/editor";
+import { formatClock } from "@/lib/presenter";
+import { TimerWidget, useTimerRemaining } from "./TimerWidget";
 import { stageApi } from "./stageApi";
 import { IconButton } from "./ui";
 
@@ -13,25 +14,40 @@ export function BottomBar() {
   const showStrip = useEditor((s) => s.showStrip);
   const pageCount = useEditor((s) => s.doc.pages.length);
   const pageIndex = useEditor((s) => s.doc.pages.findIndex((p) => p.id === s.activePageId));
-  const page = useActivePage();
-  const [notesOpen, setNotesOpen] = useState(false);
+  const notesOpen = useEditor((s) => s.sidePanel === "notes");
+  const gridView = useEditor((s) => s.gridView);
+  const timerVisible = useEditor((s) => s.timer.visible);
+  const timerRunning = useEditor((s) => s.timer.startedAt !== null);
+  const left = useTimerRemaining();
   const pct = Math.round(zoom * 100);
+  const st = useEditor.getState;
 
   return (
     <footer className="relative flex h-11 shrink-0 items-center gap-1 border-t border-neutral-200 bg-white px-3 text-sm">
-      <IconButton label="Notes" active={notesOpen} onClick={() => setNotesOpen((o) => !o)}>
+      <IconButton label="Notes" active={notesOpen} disabled={gridView} onClick={() => st().setSidePanel(notesOpen ? null : "notes")}>
         <StickyNote size={16} />
         <span className="ml-1 text-xs">Notes</span>
       </IconButton>
-      <IconButton label="Pages" active={showStrip} onClick={() => useEditor.getState().setShowStrip(!showStrip)}>
-        <PanelBottom size={16} />
-        <span className="ml-1 text-xs">Pages</span>
+      <IconButton label={timerVisible ? "Hide timer" : "Show timer"} active={timerVisible} onClick={() => st().setTimer({ visible: !timerVisible })}>
+        <Timer size={16} />
+        <span className="ml-1 text-xs tabular-nums">{timerRunning || left !== st().timer.durationMs ? formatClock(left) : "Timer"}</span>
       </IconButton>
+      {!gridView && (
+        <IconButton label="Pages" active={showStrip} onClick={() => st().setShowStrip(!showStrip)}>
+          <PanelBottom size={16} />
+          <span className="ml-1 text-xs">Pages</span>
+        </IconButton>
+      )}
       <span className="ml-2 text-xs text-neutral-500" aria-live="polite">
         Page {pageIndex + 1} / {pageCount}
       </span>
 
       <div className="ml-auto flex items-center gap-2">
+        <IconButton label={gridView ? "Close grid view" : "Grid view"} active={gridView} onClick={() => st().setGridView(!gridView)}>
+          <Grid2x2 size={16} />
+        </IconButton>
+        {!gridView && (
+          <>
         <input
           type="range"
           aria-label="Zoom"
@@ -64,24 +80,11 @@ export function BottomBar() {
         <IconButton label="Fit to screen" onClick={() => stageApi.fit()}>
           <Maximize size={16} />
         </IconButton>
+          </>
+        )}
       </div>
+      <TimerWidget />
 
-      {notesOpen && (
-        <div className="absolute bottom-full left-3 z-30 mb-2 w-96 rounded-lg border border-neutral-200 bg-white p-3 shadow-xl">
-          <label className="mb-1 block text-xs font-medium text-neutral-600" htmlFor="page-notes">
-            Notes for page {pageIndex + 1}
-          </label>
-          <textarea
-            id="page-notes"
-            value={page.notes}
-            onChange={(e) => useEditor.getState().updatePage(page.id, { notes: e.target.value }, { coalesce: "notes" })}
-            onKeyDown={(e) => e.stopPropagation()}
-            rows={4}
-            className="w-full resize-none rounded-md border border-neutral-300 p-2 text-sm outline-none focus:border-violet-500"
-            placeholder="Speaker notes…"
-          />
-        </div>
-      )}
     </footer>
   );
 }

@@ -12,8 +12,11 @@ import { BrandPanel } from "./panels/BrandPanel";
 import { EffectsPanel, FontPanel } from "./panels/SidePanels";
 import { CropPanel, ImageEditPanel } from "./panels/ImagePanels";
 import { finishCrop } from "./imageActions";
+import { NotesPanel } from "./panels/NotesPanel";
+import { ShadowPanel } from "./panels/ShadowPanel";
+import { ChartPanel } from "./panels/ChartPanel";
 
-const SIDE_TITLES = { effects: "Effects", font: "Font", image: "Edit image", crop: "Crop" } as const;
+const SIDE_TITLES = { effects: "Effects", font: "Font", image: "Edit image", crop: "Crop", notes: "Notes", shadow: "Shadows", chart: "Chart" } as const;
 
 const TABS: { id: RailTab; label: string; Icon: React.ComponentType<{ size?: number }> }[] = [
   { id: "ai", label: "AI", Icon: Sparkles },
@@ -54,6 +57,8 @@ export function LeftRail() {
   const railTab = useEditor((s) => s.railTab);
   const drawerOpen = useEditor((s) => s.drawerOpen);
   const sidePanel = useEditor((s) => s.sidePanel);
+  // Remount the chart panel per chart so a new chart opens on its Data tab.
+  const selectedChartKey = useEditor((s) => (s.sidePanel === "chart" ? (s.selectedIds[0] ?? "none") : "none"));
   const active = TABS.find((t) => t.id === railTab)!;
   const title = sidePanel ? SIDE_TITLES[sidePanel] : active.label;
   const wide = !sidePanel && railTab === "brand";
@@ -100,7 +105,7 @@ export function LeftRail() {
           id="rail-panel"
           role={sidePanel ? "region" : "tabpanel"}
           aria-label={title}
-          className={cx("relative flex flex-col transition-[width]", wide ? "w-[560px]" : mid || sidePanel === "image" || sidePanel === "crop" ? "w-[340px]" : "w-[300px]")}
+          className={cx("relative flex flex-col transition-[width]", wide ? "w-[560px]" : mid || sidePanel === "image" || sidePanel === "crop" || sidePanel === "chart" ? "w-[340px]" : "w-[300px]")}
         >
           <div className="flex h-12 shrink-0 items-center gap-2 px-4">
             {sidePanel && (
@@ -124,6 +129,12 @@ export function LeftRail() {
               <ImageEditPanel />
             ) : sidePanel === "crop" ? (
               <CropPanel />
+            ) : sidePanel === "notes" ? (
+              <NotesPanel />
+            ) : sidePanel === "shadow" ? (
+              <ShadowPanel showHeader />
+            ) : sidePanel === "chart" ? (
+              <ChartPanel key={selectedChartKey} />
             ) : (
               <PanelBody tab={railTab} />
             )}

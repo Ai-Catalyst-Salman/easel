@@ -8,6 +8,71 @@ import { finishCrop } from "@/components/editor/imageActions";
 import { createImage, createText } from "@/lib/factory";
 import { escapeText } from "@/lib/sanitize";
 import { stageApi } from "@/components/editor/stageApi";
+import { openCommentComposer } from "@/components/editor/ProButtons";
+import { clearSlot, startCellEdit } from "@/components/editor/dataActions";
+import { colsOf, expandRange, rowsOf, stepCell, mergeCovering } from "@/lib/table";
+
+/** Keys while table cells are selected (not editing). Returns true when handled. */
+function handleCellKeys(e: KeyboardEvent): boolean {
+  const s = useEditor.getState();
+  const sel = s.cellSel!;
+  const t = getActivePage().elements.find((x) => x.id === sel.id);
+  if (t?.type !== "table") {
+    s.setCellSel(null);
+    return false;
+  }
+  const { r0, c0, r1, c1 } = sel.range;
+  const one = (r: number, c: number) => {
+    const m = mergeCovering(t, r, c);
+    const rr = m ? m.r : r;
+    const cc = m ? m.c : c;
+    s.setCellSel({ id: t.id, range: { r0: rr, c0: cc, r1: rr, c1: cc } });
+  };
+  switch (e.key) {
+    case "Escape":
+      e.preventDefault();
+      s.setCellSel(null);
+      return true;
+    case "Enter":
+    case "F2":
+      e.preventDefault();
+      if (!t.locked) startCellEdit(t.id, Math.min(r0, r1), Math.min(c0, c1));
+      return true;
+    case "Tab": {
+      e.preventDefault();
+      const next = stepCell(t, r1, c1, e.shiftKey ? -1 : 1);
+      if (next) one(next.r, next.c);
+      return true;
+    }
+    case "Delete":
+    case "Backspace": {
+      e.preventDefault();
+      if (t.locked) return true;
+      const n = expandRange(t, sel.range);
+      const cells = t.cells.map((row, r) => row.map((c, k) => (r >= n.r0 && r <= n.r1 && k >= n.c0 && k <= n.c1 ? { ...c, text: "" } : c)));
+      s.updateElements([t.id], { cells });
+      return true;
+    }
+    case "ArrowUp":
+    case "ArrowDown":
+    case "ArrowLeft":
+    case "ArrowRight": {
+      e.preventDefault();
+      const dr = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+      const dc = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      const m = mergeCovering(t, r1, c1);
+      // Step past the far edge of a merged block.
+      const fromR = dr > 0 && m ? m.r + m.rs - 1 : r1;
+      const fromC = dc > 0 && m ? m.c + m.cs - 1 : c1;
+      const r = Math.max(0, Math.min(rowsOf(t) - 1, fromR + dr));
+      const c = Math.max(0, Math.min(colsOf(t) - 1, fromC + dc));
+      if (e.shiftKey) s.setCellSel({ id: t.id, range: { r0, c0, r1: r, c1: c } });
+      else one(r, c);
+      return true;
+    }
+  }
+  return false;
+}
 
 function isTypingTarget(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false;
@@ -49,6 +114,19 @@ export function useShortcuts() {
         return;
       }
 
+      // Batch 4A: copy style (Ctrl+Alt+C) and comment (Ctrl+Alt+N), matching the element More menu.
+      if (mod && e.altKey && (key === "c" || e.code === "KeyC")) {
+        e.preventDefault();
+        if (s.styleSource) s.cancelCopyStyle();
+        else s.armCopyStyle();
+        return;
+      }
+      if (mod && e.altKey && (key === "n" || e.code === "KeyN")) {
+        e.preventDefault();
+        openCommentComposer();
+        return;
+      }
+
       if (mod && key === "z") {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -77,6 +155,27 @@ export function useShortcuts() {
       }
       if (mod) return; // leave other browser shortcuts alone (copy/paste handled by clipboard events)
 
+      if (e.shiftKey && !e.altKey && e.code === "KeyR") {
+        e.preventDefault();
+        s.setView({ rulers: !s.view.rulers });
+        return;
+      }
+      if (s.gridView && e.key !== "Escape") return; // grid view handles its own keys
+
+      // Batch 4B: a table cell selection takes the editing keys.
+      if (s.cellSel && !mod && handleCellKeys(e)) return;
+      // A selected grid slot: Delete clears it, Esc deselects it.
+      if (s.slotSel && !mod && (e.key === "Delete" || e.key === "Backspace" || e.key === "Escape")) {
+        e.preventDefault();
+        if (e.key === "Escape") s.setSlotSel(null);
+        else {
+          const g = getActivePage().elements.find((x) => x.id === s.slotSel!.id);
+          if (g?.type === "grid" && g.slots[s.slotSel.index]) clearSlot(g.id, s.slotSel.index);
+          else s.deleteSelected();
+        }
+        return;
+      }
+
       switch (e.key) {
         case "Delete":
         case "Backspace":
@@ -98,7 +197,10 @@ export function useShortcuts() {
           break;
         }
         case "Escape":
-          if (s.drawing) s.setDrawing(false);
+          if (s.styleSource) s.cancelCopyStyle();
+          else if (s.gridView) s.setGridView(false);
+          else if (s.comments) s.setComments(null);
+          else if (s.drawing) s.setDrawing(false);
           else if (s.sidePanel) s.setSidePanel(null);
           else s.select([]);
           break;

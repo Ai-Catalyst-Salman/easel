@@ -13,9 +13,12 @@
   },
   "dependencies": {
     "dompurify": "^3.5.1",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.90.0",
     "nanoid": "^6.0.2",
     "next": "16.5.1",
+    "pdf-lib": "^1.17.1",
+    "pptxgenjs": "^4.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "^4.6.7",

@@ -240,7 +240,94 @@ export function Divider() {
   return <div className="mx-1 h-6 w-px bg-neutral-200" />;
 }
 
-/** Minimal accessible dropdown menu. */
+export type MenuItem =
+  | "divider"
+  | {
+      label: string;
+      onSelect?: () => void;
+      disabled?: boolean;
+      /** Renders as menuitemcheckbox with a trailing check. */
+      checked?: boolean;
+      /** Keyboard hint chip, e.g. "Shift+R". */
+      hint?: string;
+      /** Nested flyout (opens on hover, click or ArrowRight). */
+      submenu?: MenuItem[];
+    };
+
+function MenuList({ items, onDone, label, className }: { items: MenuItem[]; onDone: () => void; label?: string; className?: string }) {
+  const [openSub, setOpenSub] = useState<number | null>(null);
+  return (
+    <div role="menu" aria-label={label} className={cx("min-w-56 rounded-lg border border-neutral-200 bg-white py-1 text-neutral-800 shadow-xl", className)}>
+      {items.map((it, i) => {
+        if (it === "divider") return <div key={i} role="separator" className="my-1 h-px bg-neutral-200" />;
+        const role = it.checked !== undefined ? "menuitemcheckbox" : "menuitem";
+        const content = (
+          <>
+            <span className="flex-1">{it.label}</span>
+            {it.hint && <kbd className="rounded bg-neutral-100 px-1.5 py-0.5 font-sans text-[10px] text-neutral-500">{it.hint}</kbd>}
+            {it.checked && <span aria-hidden className="text-violet-600">✓</span>}
+            {it.submenu && <span aria-hidden className="text-neutral-400">›</span>}
+          </>
+        );
+        if (it.submenu)
+          return (
+            <div key={i} className="relative" onMouseEnter={() => setOpenSub(i)} onMouseLeave={() => setOpenSub((o) => (o === i ? null : o))}>
+              <button
+                role="menuitem"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={openSub === i}
+                onClick={() => setOpenSub((o) => (o === i ? null : i))}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    setOpenSub(i);
+                    requestAnimationFrame(() => (e.currentTarget.nextElementSibling?.querySelector('[role^="menuitem"]') as HTMLElement | null)?.focus());
+                  }
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-neutral-100 focus:bg-neutral-100 focus:outline-none"
+              >
+                {content}
+              </button>
+              {openSub === i && (
+                <div
+                  className="absolute left-full top-0 z-50 -mt-1 pl-1"
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowLeft") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setOpenSub(null);
+                      (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus();
+                    }
+                  }}
+                >
+                  <MenuList items={it.submenu} onDone={onDone} label={it.label} />
+                </div>
+              )}
+            </div>
+          );
+        return (
+          <button
+            key={i}
+            role={role}
+            aria-checked={it.checked !== undefined ? it.checked : undefined}
+            type="button"
+            disabled={it.disabled}
+            onClick={() => {
+              onDone();
+              it.onSelect?.();
+            }}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-neutral-100 focus:bg-neutral-100 focus:outline-none disabled:opacity-40"
+          >
+            {content}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Minimal accessible dropdown menu (with optional checkbox items and one level of submenus). */
 export function Menu({
   label,
   trigger,
@@ -249,7 +336,7 @@ export function Menu({
 }: {
   label: string;
   trigger: React.ReactNode;
-  items: ({ label: string; onSelect: () => void; disabled?: boolean } | "divider")[];
+  items: MenuItem[];
   triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -281,26 +368,8 @@ export function Menu({
         {trigger}
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 top-full z-50 mt-1 min-w-56 rounded-lg border border-neutral-200 bg-white py-1 text-neutral-800 shadow-xl">
-          {items.map((it, i) =>
-            it === "divider" ? (
-              <div key={i} className="my-1 h-px bg-neutral-200" />
-            ) : (
-              <button
-                key={i}
-                role="menuitem"
-                type="button"
-                disabled={it.disabled}
-                onClick={() => {
-                  setOpen(false);
-                  it.onSelect();
-                }}
-                className="block w-full px-3 py-1.5 text-left text-sm hover:bg-neutral-100 disabled:opacity-40"
-              >
-                {it.label}
-              </button>
-            ),
-          )}
+        <div className="absolute left-0 top-full z-50 mt-1">
+          <MenuList items={items} onDone={() => setOpen(false)} />
         </div>
       )}
     </div>

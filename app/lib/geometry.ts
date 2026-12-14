@@ -158,6 +158,8 @@ export function snapMove(
   targets: AABB[],
   page: { width: number; height: number },
   threshold: number,
+  /** Ruler guide positions (batch 4A): x = vertical lines, y = horizontal lines. */
+  extra?: { x: number[]; y: number[] },
 ): { dx: number; dy: number; guides: Guide[] } {
   const xLines: { pos: number; box: AABB | null }[] = [
     { pos: 0, box: null },
@@ -169,6 +171,8 @@ export function snapMove(
     { pos: page.height / 2, box: null },
     { pos: page.height, box: null },
   ];
+  for (const pos of extra?.x ?? []) xLines.push({ pos, box: null });
+  for (const pos of extra?.y ?? []) yLines.push({ pos, box: null });
   for (const t of targets) {
     xLines.push({ pos: t.minX, box: t }, { pos: (t.minX + t.maxX) / 2, box: t }, { pos: t.maxX, box: t });
     yLines.push({ pos: t.minY, box: t }, { pos: (t.minY + t.maxY) / 2, box: t }, { pos: t.maxY, box: t });

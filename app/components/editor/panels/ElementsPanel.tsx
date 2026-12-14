@@ -10,10 +10,12 @@ import { createFrame, shapeDefaults } from "@/lib/factory";
 import { useEditor } from "@/store/editor";
 import type { InsertPayload } from "../Stage";
 import { SearchBox, SectionTitle, cx } from "../ui";
+import { GridsSection, TablesSection } from "./DataElements";
+import { ChartLibrary, ChartsSection } from "./ChartLibrary";
 import { dragProps, insertAtCenter } from "./insert";
 import { IconGrid, useIconSearch } from "./IconPicker";
 
-type View = { kind: "root" } | { kind: "category"; id: "shapes" | "lines" | "icons" | "frames" };
+type View = { kind: "root" } | { kind: "charts" } | { kind: "category"; id: "shapes" | "lines" | "icons" | "frames" };
 
 const CATEGORIES = [
   { id: "shapes", label: "Shapes" },
@@ -286,6 +288,9 @@ export function ElementsPanel() {
     />
   );
 
+  // ---- Charts library (batch 4B-2)
+  if (view.kind === "charts") return <ChartLibrary onBack={() => setView({ kind: "root" })} />;
+
   // ---- Icons category: full searchable picker
   if (view.kind === "category" && view.id === "icons") {
     return (
@@ -467,6 +472,9 @@ export function ElementsPanel() {
         </SectionTitle>
         <FramesGrid items={FRAME_MASKS} />
       </section>
+      <TablesSection />
+      <GridsSection />
+      <ChartsSection onSeeAll={() => setView({ kind: "charts" })} />
       <p className="text-xs text-neutral-500">
         Tip: hold <kbd className="rounded border px-1">Shift</kbd> while resizing a shape to keep its proportions, and hold{" "}
         <kbd className="rounded border px-1">Alt</kbd> while dragging to turn off snapping.

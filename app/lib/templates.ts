@@ -1,4 +1,4 @@
-import { PageSchema, type EditorElement, type FrameMaskKind, type Page, type ShapeElement, type TextElement } from "./schema";
+import { NO_SHADOW, PageSchema, type EditorElement, type FrameMaskKind, type Page, type ShapeElement, type TextElement } from "./schema";
 import { createFrame, createPage, createShape, newId, textDefaults } from "./factory";
 import { escapeText } from "./sanitize";
 import { fontStack, nearestWeight } from "./fonts";
@@ -50,6 +50,7 @@ const common = (x: number, y: number, width: number, height: number) => ({
   opacity: 1,
   locked: false,
   lockAspect: false,
+  shadow: { ...NO_SHADOW },
 });
 
 function text(s: string, x: number, y: number, w: number, o: TextOpts = {}): TextElement {

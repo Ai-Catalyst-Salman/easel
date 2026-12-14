@@ -39,3 +39,9 @@ body {
 input[type="number"]::-webkit-inner-spin-button {
   opacity: 0.6;
 }
+
+/* Batch 4A: copy-style (format painter) mode shows a copy cursor over the page. */
+[data-painting] [data-element-id],
+[data-painting] {
+  cursor: copy !important;
+}

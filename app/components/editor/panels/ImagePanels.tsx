@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, Crop, FlipHorizontal2, FlipVertical2, Palette, Sparkles, Sun } from "lucide-react";
+import { ArrowLeft, Crop, FlipHorizontal2, FlipVertical2, Palette, Sparkles, Sun, SquareDashed } from "lucide-react";
 import { useActivePage, useEditor } from "@/store/editor";
 import type { ImageAdjust } from "@/lib/schema";
 import { ADJUST_CONTROLS, DEFAULT_ADJUST, FILTER_PRESETS, adjustToCssFilter, isDefaultAdjust } from "@/lib/imageFilters";
@@ -9,6 +9,7 @@ import { CROP_RATIOS } from "@/lib/crop";
 import { sliderGesture } from "../actions";
 import { applyFilterPreset, finishCrop, flip, lookOf, resetAdjust, setAdjust, setCropRatio, startCrop, type ImageTarget } from "../imageActions";
 import { SliderField, cx } from "../ui";
+import { ShadowPanel } from "./ShadowPanel";
 
 function useImageTarget(): ImageTarget | null {
   const page = useActivePage();
@@ -79,9 +80,10 @@ function AdjustView({ target, onBack }: { target: ImageTarget; onBack: () => voi
 /** "Edit image" side panel: tools, Adjust sub-view and one-click filters. */
 export function ImageEditPanel() {
   const target = useImageTarget();
-  const [view, setView] = useState<"root" | "adjust">("root");
+  const [view, setView] = useState<"root" | "adjust" | "shadows">("root");
   if (!target) return <p className="text-sm text-neutral-500">Select an image, or a frame that holds an image, to edit it.</p>;
   if (view === "adjust") return <AdjustView target={target} onBack={() => setView("root")} />;
+  if (view === "shadows") return <ShadowPanel onBack={() => setView("root")} />;
   const look = lookOf(target);
   const src = look.src;
   return (
@@ -91,6 +93,7 @@ export function ImageEditPanel() {
         <div className="grid grid-cols-4 gap-2">
           {[
             { label: "Adjust", Icon: Sparkles, onClick: () => setView("adjust"), show: true },
+            { label: "Shadows", Icon: SquareDashed, onClick: () => setView("shadows"), show: true },
             { label: "Crop", Icon: Crop, onClick: () => void startCrop(target.id), show: target.type === "image" },
             { label: "Flip H", Icon: FlipHorizontal2, onClick: () => flip("x"), show: true },
             { label: "Flip V", Icon: FlipVertical2, onClick: () => flip("y"), show: true },

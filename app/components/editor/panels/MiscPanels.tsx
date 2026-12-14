@@ -2,7 +2,7 @@
 
 import { Download, FileJson } from "lucide-react";
 import { useEditor, useActivePage } from "@/store/editor";
-import { exportDocumentJson, importDocumentFromFile } from "../TopBar";
+import { exportDocumentJson, importDocumentFromFile } from "../docActions";
 import { BRUSH_META } from "../DrawDock";
 import { cx } from "../ui";
 

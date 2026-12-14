@@ -16,12 +16,18 @@ const IMAGE_SRC = /^(data:image\/|blob:|https?:)/i;
 const DRIVE_SRC = /^\/api\/drive\/media\/[A-Za-z0-9%_.~-]+$/;
 export const isImageSrcAllowed = (src: string) => IMAGE_SRC.test(src) || DRIVE_SRC.test(src);
 
-/** The image source an element carries, if any (images and filled frames). */
-export function elementImageSrc(e: EditorElement): string | null {
-  if (e.type === "image") return e.src;
-  if (e.type === "frame" && e.image) return e.image.src;
-  return null;
+/** Every image source an element carries (images, filled frames and grid slots). */
+export function elementImageSrcs(e: EditorElement): string[] {
+  if (e.type === "image") return [e.src];
+  if (e.type === "frame" && e.image) return [e.image.src];
+  if (e.type === "grid") return e.slots.flatMap((s) => (s ? [s.src] : []));
+  return [];
 }
+
+/** The first image source an element carries, if any. */
+export const elementImageSrc = (e: EditorElement): string | null => elementImageSrcs(e)[0] ?? null;
+
+const srcsAllowed = (e: EditorElement) => elementImageSrcs(e).every(isImageSrcAllowed);
 
 /** DOMPurify every markup-bearing element; SVG elements that sanitize to nothing are dropped. */
 export function sanitizeElements(els: EditorElement[]): EditorElement[] {
@@ -49,8 +55,7 @@ export function parseDocument(json: string): ParseResult {
   // Image sources must be data:, blob:, http(s): URLs or the Drive media route.
   for (const p of doc.pages)
     for (const e of p.elements) {
-      const src = elementImageSrc(e);
-      if (src !== null && !isImageSrcAllowed(src)) return { ok: false, error: `Unsupported image source in element ${e.id}.` };
+      if (!srcsAllowed(e)) return { ok: false, error: `Unsupported image source in element ${e.id}.` };
     }
   return { ok: true, doc: { ...doc, pages: doc.pages.map((p) => ({ ...p, elements: sanitizeElements(p.elements) })) } };
 }
@@ -60,10 +65,7 @@ export function parseClipboardElements(text: string): EditorElement[] | null {
   try {
     const parsed = z.array(ElementSchema).safeParse(JSON.parse(body));
     if (!parsed.success) return null;
-    return sanitizeElements(parsed.data.filter((e) => {
-      const src = elementImageSrc(e);
-      return src === null || isImageSrcAllowed(src);
-    }));
+    return sanitizeElements(parsed.data.filter(srcsAllowed));
   } catch {
     return null;
   }

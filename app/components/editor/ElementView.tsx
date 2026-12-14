@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useId as useReactId, useLayoutEffect, useMemo, useReducer, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import type { EditorElement, FrameElement, ImageElement, PathElement, ShapeElement, SvgElement, TextElement } from "@/lib/schema";
 import { adjustToCssFilter, coverPlacement, croppedImageRect, isFullCrop } from "@/lib/imageFilters";
 import { frameLayout } from "@/lib/frames";
@@ -10,11 +10,10 @@ import { dashArray, linearVector, shapeGeometry } from "@/lib/shapes";
 import { curveLayout, effectCss, measureTextWidth } from "@/lib/textEffects";
 import { loadFont } from "@/lib/fonts";
 import { smoothPath } from "@/lib/draw";
+import { curvedLayer, shadowFilter } from "@/lib/shadow";
+import { ChartView, PhotoGridView, TableView } from "./DataViews";
+import { useId } from "./svgId";
 
-/** useId() variant safe inside url(#…) and href="#…". */
-function useId(): string {
-  return "e" + useReactId().replace(/[^A-Za-z0-9_-]/g, "");
-}
 
 interface Props {
   el: EditorElement;
@@ -38,15 +37,48 @@ export const ElementView = memo(function ElementView({ el, interactive, editing 
         cursor: interactive ? (el.locked ? "default" : editing ? "text" : "move") : undefined,
       }}
     >
-      {el.type === "text" && <TextView el={el} interactive={interactive} editing={editing} />}
-      {el.type === "shape" && <ShapeView el={el} />}
-      {el.type === "image" && <ImageView el={el} />}
-      {el.type === "svg" && <SvgView el={el} />}
-      {el.type === "path" && <PathView el={el} />}
-      {el.type === "frame" && <FrameView el={el} interactive={interactive} />}
+      <ShadowWrap el={el}>
+        {el.type === "text" && <TextView el={el} interactive={interactive} editing={editing} />}
+        {el.type === "shape" && <ShapeView el={el} />}
+        {el.type === "image" && <ImageView el={el} />}
+        {el.type === "svg" && <SvgView el={el} />}
+        {el.type === "path" && <PathView el={el} />}
+        {el.type === "frame" && <FrameView el={el} interactive={interactive} />}
+        {el.type === "table" && <TableView el={el} interactive={interactive} />}
+        {el.type === "grid" && <PhotoGridView el={el} interactive={interactive} />}
+        {el.type === "chart" && <ChartView el={el} />}
+      </ShadowWrap>
     </div>
   );
 });
+
+/**
+ * Element shadow (batch 4A §3): glow / drop / outline as CSS drop-shadow
+ * filters that follow the rendered alpha; curved as a blurred layer behind.
+ * Plain CSS so the raster export (SVG foreignObject) reproduces it exactly.
+ */
+function ShadowWrap({ el, children }: { el: EditorElement; children: React.ReactNode }) {
+  const s = el.shadow;
+  if (!s || s.kind === "none") return <>{children}</>;
+  const filter = shadowFilter(s, el.width, el.height);
+  const curved = curvedLayer(s, el.width, el.height);
+  const fill = el.type === "text" ? undefined : "100%";
+  return (
+    <>
+      {curved && (
+        <div
+          aria-hidden
+          data-shadow="curved"
+          className="pointer-events-none absolute"
+          style={{ left: curved.left, top: curved.top, width: curved.width, height: curved.height, borderRadius: "50%", background: curved.background, filter: `blur(${curved.blur}px)` }}
+        />
+      )}
+      <div data-shadow={s.kind} style={{ position: "relative", width: "100%", height: fill, filter }}>
+        {children}
+      </div>
+    </>
+  );
+}
 
 // ---------------------------------------------------------------- text
 

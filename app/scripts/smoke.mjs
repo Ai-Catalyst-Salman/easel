@@ -1,4 +1,4 @@
-// Browser smoke test for Milestone 1 + Batch 2 (left-rail creative tools) + Batch 3 (images, frames, templates). Usage: node scripts/smoke.mjs [baseUrl]
+// Browser smoke test for Milestone 1 + Batch 2 (left-rail creative tools) + Batch 3 (images, frames, templates) + Batch 4 (export, present, view-only) + 4A (pro canvas) + 4B (tables, grids, charts). Usage: node scripts/smoke.mjs [baseUrl]
 // Uses the locally installed Google Chrome (channel "chrome") with a throwaway profile.
 import { chromium } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -186,7 +186,7 @@ await page.getByRole("button", { name: "Apply page 1 of Quarterly Business Revie
 await page.getByText("Page 2 / 3").waitFor({ timeout: 10000 }).catch(() => {});
 check("template adds a page", (await page.getByText("Page 2 / 3").count()) === 1);
 await page.getByRole("button", { name: "Go back" }).click();
-await page.getByRole("menuitem", { name: "Present" }).click();
+await page.getByRole("menuitem", { name: "Present", exact: true }).click();
 const presenting = await page.getByRole("dialog", { name: "Presentation" }).count();
 await page.keyboard.press("ArrowRight");
 const slideLabel = await page.getByRole("dialog").innerText();
@@ -257,6 +257,8 @@ check("B4 font panel opens", (await page.getByRole("region", { name: "Font", exa
 await page.getByRole("searchbox", { name: "Search fonts" }).fill("Lobster");
 await page.getByRole("button", { name: "Lobster", exact: true }).click();
 await page.waitForFunction(() => document.fonts.check('32px "Lobster"'), null, { timeout: 15000 }).catch(() => {});
+// applyFont awaits its own font load before committing; the preview list may have loaded Lobster earlier.
+for (let i = 0; i < 60 && !(await tb.locator(".easel-text").evaluate((n) => getComputedStyle(n).fontFamily)).includes("Lobster"); i++) await page.waitForTimeout(250);
 const fam = await tb.locator(".easel-text").evaluate((n) => getComputedStyle(n).fontFamily);
 const loaded = await page.evaluate(() => document.fonts.check('32px "Lobster"'));
 check("B4 Lobster applied and loaded via document.fonts", fam.includes("Lobster") && loaded, `${fam} loaded=${loaded}`);
@@ -447,6 +449,796 @@ await page.screenshot({ path: join(OUT, "batch3-template.png") });
 await pressUndo();
 await settle();
 check("C7 apply all undone in one step", (await pageTotal()) === before, `${await pageTotal()} vs ${before}`);
+
+// ================= Batch 4: Share, Download (PNG/JPG/PDF/PPTX/JSON), Present, View-only =================
+const sniff = (b) =>
+  b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 ? "png" : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? "jpg" : b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 ? "pdf" : b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04 ? "zip" : "?";
+const docSize = await page.evaluate(() => JSON.parse(localStorage.getItem("easel:document:v1")).size);
+await page.keyboard.press("Escape");
+await page.getByRole("button", { name: /^Page 1/ }).click();
+await settle();
+const total = await pageTotal();
+const shareDialog = () => page.getByRole("dialog", { name: "Share design" });
+const dlDialog = () => page.getByRole("dialog", { name: "Download" });
+async function openDownload(type) {
+  if (!(await dlDialog().count())) {
+    if (!(await shareDialog().count())) await page.getByRole("menuitem", { name: "Share" }).click();
+    await shareDialog().getByRole("button", { name: "Download", exact: true }).click();
+  }
+  await dlDialog().getByRole("combobox", { name: "File type" }).click();
+  await page.getByRole("option", { name: new RegExp(`^${type}\\b`) }).click();
+}
+let sawProgress = false;
+async function runDownload() {
+  const watch = dlDialog()
+    .getByRole("progressbar", { name: "Export progress" })
+    .waitFor({ timeout: 8000 })
+    .then(() => (sawProgress = true))
+    .catch(() => {});
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 120000 }), dlDialog().getByRole("button", { name: "Download", exact: true }).click()]);
+  await watch;
+  const path = join(OUT, dl.suggestedFilename());
+  await dl.saveAs(path);
+  return { name: dl.suggestedFilename(), bytes: new Uint8Array(readFileSync(path)), path };
+}
+
+// D1. Share popover geometry + actions
+await page.getByRole("menuitem", { name: "Share" }).click();
+const sb4 = await shareDialog().boundingBox();
+check("D1 share popover opens right-aligned (~440px)", sb4 && Math.abs(sb4.width - 440) < 3 && sb4.x + sb4.width <= 1600 && sb4.x + sb4.width > 1560, sb4 && `${sb4.x},${sb4.width}`);
+const tileNames = await shareDialog().locator(".grid button").allInnerTexts();
+check("D1 action grid: Download, Present, View-only link, PowerPoint, Backup JSON, Import JSON", tileNames.map((t) => t.trim()).join("|") === "Download|Present|View-only link|PowerPoint|Backup JSON|Import JSON", tileNames.join("|"));
+await page.keyboard.press("Escape");
+check("D1 Esc closes the popover", (await shareDialog().count()) === 0);
+
+// D2. Download view + file type listbox
+await page.getByRole("menuitem", { name: "Share" }).click();
+await shareDialog().getByRole("button", { name: "Download", exact: true }).click();
+check("D2 download view with Back + File type (PDF suggested)", (await dlDialog().getByRole("button", { name: "Back" }).count()) === 1 && (await dlDialog().getByRole("combobox", { name: "File type" }).innerText()).includes("PDF"));
+await dlDialog().getByRole("combobox", { name: "File type" }).click();
+const optNames = await page.getByRole("listbox", { name: "File type" }).getByRole("option").allInnerTexts();
+check("D2 file types: PDF, PPTX, PNG, JPG, JSON", optNames.map((t) => t.split("\n")[0].trim()).join(",") === "PDF,PPTX,PNG,JPG,JSON", optNames.map((t) => t.split("\n")[0]).join(","));
+await page.keyboard.press("Escape");
+check("D2 Esc closes only the listbox", (await page.getByRole("listbox").count()) === 0 && (await dlDialog().count()) === 1);
+
+// D3. PNG: one page, 2x, transparent
+await openDownload("PNG");
+await dlDialog().getByRole("slider", { name: "Size" }).fill("2");
+await dlDialog().getByRole("switch", { name: "Transparent background" }).click();
+await dlDialog().getByRole("button", { name: "Select pages" }).click();
+await dlDialog().getByRole("checkbox", { name: /^All pages/ }).uncheck();
+await dlDialog().getByRole("checkbox", { name: "Page 1", exact: true }).check();
+check("D3 page selector summary", (await dlDialog().getByRole("button", { name: "Select pages" }).innerText()).includes("Page 1"));
+await dlDialog().getByRole("button", { name: "Done" }).click();
+const png1 = await runDownload();
+const ihdr = new DataView(png1.bytes.buffer, png1.bytes.byteOffset);
+check("D3 PNG bytes, 2x size, RGBA", sniff(png1.bytes) === "png" && ihdr.getUint32(16) === docSize.width * 2 && ihdr.getUint32(20) === docSize.height * 2 && png1.bytes[25] === 6, `${png1.name} ${ihdr.getUint32(16)}x${ihdr.getUint32(20)} type=${png1.bytes[25]}`);
+const alpha0 = await page.evaluate(async (b64) => {
+  const img = new Image();
+  img.src = `data:image/png;base64,${b64}`;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = img.width;
+  c.height = img.height;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(img, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  let clear = 0;
+  for (let i = 3; i < d.length; i += 4 * 97) if (d[i] === 0) clear++;
+  return clear;
+}, Buffer.from(png1.bytes).toString("base64"));
+check("D3 transparent background has clear pixels", alpha0 > 100, String(alpha0));
+
+// D4. JPG: all pages -> zip
+await openDownload("JPG");
+await dlDialog().getByRole("slider", { name: "Quality" }).fill("60");
+await dlDialog().getByRole("button", { name: "Select pages" }).click();
+await dlDialog().getByRole("checkbox", { name: /^All pages/ }).check();
+await dlDialog().getByRole("button", { name: "Done" }).click();
+const jz = await runDownload();
+const JSZip = (await import("jszip")).default;
+const jzip = await JSZip.loadAsync(jz.bytes);
+const jpgs = Object.values(jzip.files).filter((f) => !f.dir);
+const jpgHeads = await Promise.all(jpgs.map(async (f) => sniff(await f.async("uint8array"))));
+check("D4 multi-page JPG zip with valid JPEGs", sniff(jz.bytes) === "zip" && jpgs.length === total && jpgHeads.every((h) => h === "jpg"), `${jz.name} ${jpgs.length}/${total}`);
+check("D4 progress indicator shown during multi-page export", sawProgress);
+
+// D5. PDF compressed vs high quality
+const { PDFDocument } = await import("pdf-lib");
+await openDownload("PDF");
+await dlDialog().getByRole("radio", { name: "Compressed" }).click();
+const pdfC = await runDownload();
+const pdfDoc = await PDFDocument.load(pdfC.bytes);
+check("D5 compressed PDF: header, all pages, px*0.75 pt", sniff(pdfC.bytes) === "pdf" && pdfDoc.getPageCount() === total && Math.round(pdfDoc.getPage(0).getWidth()) === Math.round(docSize.width * 0.75), `${pdfC.bytes.length} bytes`);
+await dlDialog().getByRole("radio", { name: "High quality" }).click();
+const pdfP = await runDownload();
+check("D5 print PDF larger than compressed", sniff(pdfP.bytes) === "pdf" && pdfP.bytes.length > pdfC.bytes.length * 1.3, `${pdfC.bytes.length} < ${pdfP.bytes.length}`);
+
+// D6. PPTX
+await openDownload("PPTX");
+const ppt = await runDownload();
+const pzip = await JSZip.loadAsync(ppt.bytes);
+const slides = Object.keys(pzip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+const slideXml = (await Promise.all(slides.map((n) => pzip.file(n).async("string")))).join("");
+check("D6 PPTX package with one slide per page", sniff(ppt.bytes) === "zip" && !!pzip.file("ppt/presentation.xml") && slides.length === total, `${slides.length}/${total}`);
+check("D6 PPTX keeps editable text boxes", (slideXml.match(/<a:t>[^<]+<\/a:t>/g) ?? []).length >= 3 && slideXml.includes("txBox=\"1\""));
+
+// D7. JSON backup via the share grid
+await dlDialog().getByRole("button", { name: "Back" }).click();
+await shareDialog().getByRole("button", { name: "Backup JSON" }).click();
+const js = await runDownload();
+const backup = JSON.parse(Buffer.from(js.bytes).toString("utf8"));
+check("D7 JSON backup is the full document", backup.schemaVersion === 1 && backup.pages.length === total && js.name.endsWith(".json"));
+await page.keyboard.press("Escape");
+
+// D8. Pixel accuracy: export vs the live 1:1 render in the viewer
+await page.getByRole("menuitem", { name: "Share" }).click();
+await shareDialog().getByRole("button", { name: "Copy view-only link" }).click();
+const copiedUrl = await page.evaluate(() => navigator.clipboard.readText());
+check("D8 view-only link copied", /\/view\?preview=1$/.test(copiedUrl), copiedUrl);
+await page.keyboard.press("Escape");
+const vctx = await browser.newContext({ viewport: { width: docSize.width + 120, height: docSize.height + 200 }, acceptDownloads: true });
+const view = await vctx.newPage();
+const verrors = [];
+view.on("pageerror", (e) => verrors.push(String(e)));
+// Share wrote the snapshot into the editor context's storage: copy it across.
+const snap = await page.evaluate(() => localStorage.getItem("easel:preview:v1"));
+await view.goto(BASE + "/view");
+await view.evaluate((s) => localStorage.setItem("easel:preview:v1", s), snap);
+await view.goto(copiedUrl.replace(/^https?:\/\/[^/]+/, BASE));
+await view.getByText(/^Page 1 \/ \d+$/).waitFor();
+check("D8 viewer has no editor chrome", (await view.getByRole("menubar").count()) === 0 && (await view.getByText("View only").count()) === 1 && (await view.getByRole("button", { name: "Download PDF" }).count()) === 1);
+await view.getByRole("combobox", { name: "Zoom level" }).selectOption("1");
+await view.evaluate(() => document.fonts.ready);
+await view.waitForTimeout(400);
+const shot = await view.getByRole("img", { name: /^Page 1/ }).screenshot();
+const pngFull = (await (async () => {
+  await openDownload("PNG");
+  await dlDialog().getByRole("slider", { name: "Size" }).fill("1");
+  const t = dlDialog().getByRole("switch", { name: "Transparent background" });
+  if ((await t.getAttribute("aria-checked")) === "true") await t.click();
+  await dlDialog().getByRole("button", { name: "Select pages" }).click();
+  await dlDialog().getByRole("checkbox", { name: /^All pages/ }).uncheck();
+  await dlDialog().getByRole("checkbox", { name: "Page 1", exact: true }).check();
+  await dlDialog().getByRole("button", { name: "Done" }).click();
+  return runDownload();
+})()).bytes;
+await page.keyboard.press("Escape");
+const diff = await view.evaluate(
+  async ([a, b]) => {
+    const load = async (s) => {
+      const i = new Image();
+      i.src = `data:image/png;base64,${s}`;
+      await i.decode();
+      return i;
+    };
+    const [ia, ib] = await Promise.all([load(a), load(b)]);
+    const w = Math.min(ia.width, ib.width);
+    const h = Math.min(ia.height, ib.height);
+    const px = (img) => {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      return ctx.getImageData(0, 0, w, h).data;
+    };
+    const da = px(ia);
+    const db = px(ib);
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < da.length; i += 4 * 13) {
+      sum += Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2]);
+      n += 3;
+    }
+    return { mean: sum / n, w, h, wa: ia.width, wb: ib.width };
+  },
+  [Buffer.from(shot).toString("base64"), Buffer.from(pngFull).toString("base64")],
+);
+check("D8 exported PNG matches the on-screen render (mean diff < 4/255)", diff.mean < 4 && Math.abs(diff.wa - diff.wb) <= 1, JSON.stringify(diff));
+
+// D9. Viewer navigation + Download PDF
+await view.getByRole("button", { name: "Next page" }).click();
+check("D9 viewer page switcher", (await view.getByText(`Page 2 / ${total}`).count()) === 1 && (await view.getByRole("list", { name: "Page thumbnails" }).getByRole("button").count()) === total);
+await view.keyboard.press("ArrowLeft");
+check("D9 viewer keyboard navigation", (await view.getByText(`Page 1 / ${total}`).count()) === 1);
+const [vdl] = await Promise.all([view.waitForEvent("download", { timeout: 120000 }), view.getByRole("button", { name: "Download PDF" }).click()]);
+const vpdf = join(OUT, "viewer-" + vdl.suggestedFilename());
+await vdl.saveAs(vpdf);
+check("D9 viewer Download PDF", sniff(new Uint8Array(readFileSync(vpdf))) === "pdf");
+await view.screenshot({ path: join(OUT, "batch4-view.png") });
+check("D9 viewer without errors", verrors.length === 0, verrors.join(" | "));
+const empty = await (await browser.newContext()).newPage();
+await empty.goto(BASE + "/view?preview=1");
+// (Next.js also renders an empty role="alert" route announcer, so match by text.)
+const friendly = empty.getByRole("alert").filter({ hasText: "No shared preview" });
+await friendly.waitFor({ timeout: 10000 }).catch(() => {});
+check("D9 missing preview shows a friendly error", (await friendly.count()) === 1 && (await empty.getByRole("heading", { name: "This design can’t be shown" }).count()) === 1);
+await vctx.close();
+
+// D10. Present split menu + full-screen controls
+await page.getByRole("menuitem", { name: "All present modes" }).click();
+const modeNames = await page.getByRole("menu", { name: "Present modes" }).getByRole("menuitem").allInnerTexts();
+check("D10 present modes menu: Full screen, Client view", modeNames.map((t) => t.split("\n")[0]).join(",") === "Full screen,Client view", modeNames.join(","));
+await page.getByRole("menuitem", { name: /^Full screen/ }).click();
+const pres = page.getByRole("dialog", { name: "Presentation" });
+await pres.waitFor();
+const counter = () => pres.getByLabel("Slide counter").innerText();
+await page.keyboard.press(" ");
+const c2 = await counter();
+await page.keyboard.press("ArrowLeft");
+const c1 = await counter();
+await page.keyboard.press("End");
+const cEnd = await counter();
+check("D10 Space / ArrowLeft / End navigate", c2.startsWith("2 /") && c1.startsWith("1 /") && cEnd === `${total} / ${total}`, `${c2} ${c1} ${cEnd}`);
+await page.mouse.move(400, 400);
+const visible = (await pres.getByRole("toolbar", { name: "Presentation controls" }).getAttribute("data-idle")) === "false";
+await page.waitForTimeout(3000);
+const hidden = (await pres.getByRole("toolbar", { name: "Presentation controls" }).getAttribute("data-idle")) === "true";
+await page.mouse.move(500, 500);
+check("D10 hover controls show on move and fade when idle", visible && hidden && (await pres.getByRole("toolbar", { name: "Presentation controls" }).getAttribute("data-idle")) === "false");
+await pres.getByRole("button", { name: "Previous slide" }).click();
+check("D10 on-screen previous button", (await counter()).startsWith(`${total - 1} /`));
+await page.keyboard.press("Escape");
+check("D10 Esc exits the presentation", (await pres.count()) === 0);
+await page.screenshot({ path: join(OUT, "batch4-editor.png") });
+
+// ================= Batch 4A: rulers/guides, resize, shadows, copy style, comments, notes, timer, grid =================
+const savedDoc = async () => {
+  await page.waitForTimeout(800);
+  return page.evaluate(() => JSON.parse(localStorage.getItem("easel:document:v1")));
+};
+page.once("dialog", (d) => d.accept().catch(() => {})); // an earlier once-handler may also be pending
+await page.getByRole("menuitem", { name: "File" }).click();
+await page.getByRole("menuitem", { name: /^New presentation/ }).click();
+await page.getByRole("button", { name: "Fit to screen" }).click();
+await settle();
+
+// E1. Rulers (Shift+R), File > Rulers and guides submenu, unit switch
+await page.locator("#canvas").click({ position: { x: 5, y: 300 } });
+await page.keyboard.press("Shift+R");
+check("E1 Shift+R shows rulers", (await page.locator('[data-ruler="x"]').count()) === 1 && (await page.locator('[data-ruler="y"]').count()) === 1);
+await page.getByRole("menuitem", { name: "File" }).click();
+await page.getByRole("menuitem", { name: "Rulers and guides" }).hover();
+const rgItems = await page.getByRole("menu", { name: "Rulers and guides" }).locator('[role^="menuitem"]').allInnerTexts();
+const rulerCb = page.getByRole("menuitemcheckbox", { name: /Show rulers and guides/ });
+check("E1 submenu: Show rulers and guides (checked, Shift+R) / Add guides / Show margins / Show print bleed",
+  rgItems.length === 4 && (await rulerCb.getAttribute("aria-checked")) === "true" && rgItems[0].includes("Shift+R") && /Add guides/.test(rgItems[1]) && /Show margins/.test(rgItems[2]) && /Show print bleed/.test(rgItems[3]), rgItems.join(" | "));
+await page.getByRole("menuitemcheckbox", { name: "Show margins" }).click();
+await page.getByRole("menuitem", { name: "File" }).click();
+await page.getByRole("menuitem", { name: "Rulers and guides" }).hover();
+await page.getByRole("menuitemcheckbox", { name: "Show print bleed" }).click();
+check("E1 margins and bleed overlays", (await page.locator('[data-overlay="margins"]').count()) === 1 && (await page.locator('[data-overlay="bleed"]').count()) === 1);
+await page.getByRole("button", { name: /^Ruler units: px/ }).click();
+check("E1 ruler unit cycles px -> in", (await page.getByRole("button", { name: /^Ruler units: in/ }).count()) === 1);
+await page.getByRole("button", { name: /^Ruler units: in/ }).click();
+await page.getByRole("button", { name: /^Ruler units: mm/ }).click();
+await page.getByRole("button", { name: /^Ruler units: cm/ }).click();
+
+// E2. Drag a guide out of the ruler; double-click deletes; drag off page deletes; each one undo step
+const pageBox = await page.locator("[data-painting], [data-stage-page]").first().boundingBox().catch(() => null);
+const hr = await page.locator('[data-ruler="x"]').boundingBox();
+const canvasBox = await page.locator("#canvas").boundingBox();
+const midX = canvasBox.x + canvasBox.width / 2;
+await page.mouse.move(midX, hr.y + 10);
+await page.mouse.down();
+await page.mouse.move(midX, hr.y + 120, { steps: 6 });
+await page.mouse.move(midX, hr.y + 200, { steps: 6 });
+await page.mouse.up();
+check("E2 dragging from the top ruler creates a horizontal guide", (await page.locator('[data-guide="y"]').count()) === 1, String(pageBox));
+const g1 = (await savedDoc()).pages[0].guides;
+check("E2 guide stored on the page", g1.length === 1 && g1[0].axis === "y" && g1[0].pos > 0, JSON.stringify(g1));
+await page.locator('[data-guide="y"]').dblclick();
+check("E2 double-click deletes the guide", (await page.locator('[data-guide="y"]').count()) === 0);
+await pressUndo();
+check("E2 undo restores it (one step)", (await page.locator('[data-guide="y"]').count()) === 1);
+const gb = await page.locator('[data-guide="y"]').boundingBox();
+await page.mouse.move(midX, gb.y + gb.height / 2);
+await page.mouse.down();
+await page.mouse.move(midX, hr.y + 5, { steps: 8 });
+await page.mouse.up();
+check("E2 dragging a guide off the page deletes it", (await page.locator('[data-guide="y"]').count()) === 0);
+await page.getByRole("menuitem", { name: "File" }).click();
+await page.getByRole("menuitem", { name: "Rulers and guides" }).hover();
+await page.getByRole("menuitem", { name: "Add guides…" }).click();
+const gd = page.getByRole("dialog", { name: "Add guides" });
+await gd.getByRole("button", { name: "3 columns" }).click();
+await gd.getByRole("button", { name: "Add guides" }).click();
+check("E2 Add guides: 3 columns -> 2 vertical guides", (await page.locator('[data-guide="x"]').count()) === 2);
+await pressUndo();
+check("E2 Add guides undone in one step", (await page.locator('[data-guide="x"]').count()) === 0);
+
+// E3. Resize popover: preset + custom, each one undo step, content scaled
+const openElements = async () => {
+  const tab = page.getByRole("tab", { name: "Elements" });
+  if ((await tab.getAttribute("aria-selected")) !== "true" || (await page.getByRole("tabpanel").count()) === 0) await tab.click();
+};
+await openElements();
+await page.getByRole("button", { name: "Add Square graphic to the canvas" }).first().click();
+const before3 = (await savedDoc()).pages[0].elements[0];
+await page.getByRole("menuitem", { name: "Resize" }).click();
+const rz = page.getByRole("region", { name: "Resize options" });
+check("E3 Resize options popover with search + presets", (await rz.getByRole("searchbox", { name: "Search resize options" }).count()) === 1 && (await rz.getByRole("button", { name: /Instagram Post/ }).count()) === 1);
+await rz.getByRole("searchbox").fill("story");
+check("E3 search filters presets", (await rz.getByRole("list", { name: "Resize presets" }).getByRole("button").count()) === 2);
+await rz.getByRole("searchbox").fill("");
+await rz.getByRole("button", { name: /Instagram Post/ }).click();
+const d3 = await savedDoc();
+const after3 = d3.pages[0].elements[0];
+check("E3 preset resizes to 1080x1080 and scales content", d3.size.width === 1080 && d3.size.height === 1080 && Math.abs(after3.width - before3.width * (1080 / 1920)) < 0.5, `${JSON.stringify(d3.size)} w ${before3.width}->${after3.width}`);
+await pressUndo();
+check("E3 resize undone in one step", (await savedDoc()).size.width === 1920);
+await page.getByRole("menuitem", { name: "Resize" }).click();
+await rz.getByRole("button", { name: /^Custom size/ }).click();
+await rz.getByRole("spinbutton", { name: "Width" }).fill("1000");
+await rz.getByRole("spinbutton", { name: "Height" }).fill("500");
+check("E3 custom size: units, lock and orientation controls", (await rz.getByRole("combobox", { name: "Units" }).count()) === 1 && (await rz.getByRole("button", { name: "Lock the aspect ratio" }).count()) === 1 && (await rz.getByRole("group", { name: "Orientation" }).getByRole("button").count()) === 3);
+await rz.getByRole("button", { name: "Resize", exact: true }).click();
+const d3b = await savedDoc();
+check("E3 custom resize 1000x500", d3b.size.width === 1000 && d3b.size.height === 500, JSON.stringify(d3b.size));
+await pressUndo();
+await page.getByRole("button", { name: "Fit to screen" }).click();
+
+// E4. Shadows (Drop) on canvas
+await els().first().click();
+await page.getByRole("toolbar", { name: "Selection toolbar" }).getByRole("button", { name: "Shadows" }).click();
+const shp = page.getByRole("group", { name: "Shadow effects" });
+check("E4 Shadows panel tiles", (await shp.getByRole("button").count()) === 5);
+await shp.getByRole("button", { name: "Drop" }).click();
+check("E4 drop shadow rendered on canvas", (await els().first().locator('[data-shadow="drop"]').count()) === 1 && /drop-shadow/.test(await els().first().locator('[data-shadow="drop"]').evaluate((n) => n.style.filter)));
+check("E4 Drop controls: Blur amount, Angle, Distance, Intensity, Colour",
+  (await page.getByRole("slider", { name: "Blur amount" }).count()) === 1 && (await page.getByRole("slider", { name: "Angle" }).count()) === 1 && (await page.getByRole("slider", { name: "Distance" }).count()) === 1 && (await page.getByRole("slider", { name: "Intensity" }).count()) === 1 && (await page.getByLabel("Shadow colour").count()) === 1);
+await page.getByRole("slider", { name: "Distance" }).fill("100");
+await page.getByRole("slider", { name: "Intensity" }).fill("100");
+await shp.getByRole("button", { name: "Outline" }).click();
+check("E4 outline swaps the effect", (await els().first().locator('[data-shadow="outline"]').count()) === 1 && (await page.getByRole("slider", { name: "Size" }).count()) === 1);
+await pressUndo();
+check("E4 undo returns to Drop", (await els().first().locator('[data-shadow="drop"]').count()) === 1);
+
+// E5. Shadow in exported PNG (pixel check) with margins/bleed/guides visible on canvas
+const sd = await savedDoc();
+const sel = sd.pages[0].elements[0];
+const pngShadow = (await (async () => {
+  await openDownload("PNG");
+  await dlDialog().getByRole("slider", { name: "Size" }).fill("1");
+  const t = dlDialog().getByRole("switch", { name: "Transparent background" });
+  if ((await t.getAttribute("aria-checked")) === "true") await t.click();
+  return runDownload();
+})()).bytes;
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+const px = await page.evaluate(
+  async ([b64, pts]) => {
+    const i = new Image();
+    i.src = `data:image/png;base64,${b64}`;
+    await i.decode();
+    const c = document.createElement("canvas");
+    c.width = i.width;
+    c.height = i.height;
+    const x = c.getContext("2d");
+    x.drawImage(i, 0, 0);
+    return { w: i.width, v: pts.map(([px, py]) => Array.from(x.getImageData(Math.round(px), Math.round(py), 1, 1).data).slice(0, 3)) };
+  },
+  [Buffer.from(pngShadow).toString("base64"), [[sel.x + sel.width + 6, sel.y + sel.height + 6], [sel.x - 6, sel.y - 6], [41, 300]]],
+);
+const lum = (c) => (c[0] + c[1] + c[2]) / 3;
+check("E5 drop shadow present in exported PNG (down-right darker than up-left)", px.w === 1920 && lum(px.v[0]) < 200 && lum(px.v[1]) > 245, JSON.stringify(px));
+check("E5 margins/bleed overlays excluded from export", lum(px.v[2]) > 245, JSON.stringify(px.v[2]));
+
+// E6. Copy style (format painter)
+await els().first().click();
+await page.keyboard.press("Control+d");
+await settle();
+for (let k = 0; k < 40; k++) await page.keyboard.press("Shift+ArrowRight");
+const ids6 = await els().evaluateAll((n) => n.map((x) => x.dataset.elementId));
+const target6 = els().nth(ids6.length - 1);
+await target6.click();
+await page.getByRole("toolbar", { name: "Selection toolbar" }).getByRole("button", { name: "Shadows" }).click();
+await page.getByRole("group", { name: "Shadow effects" }).getByRole("button", { name: "None" }).click();
+await page.getByRole("toolbar", { name: "Selection toolbar" }).getByRole("button", { name: "Shadows" }).click();
+check("E6 second element has no shadow", (await target6.locator("[data-shadow]").count()) === 0);
+await els().first().click();
+await page.getByRole("button", { name: "Copy style" }).click();
+check("E6 Style button pressed + status chip", (await page.getByRole("button", { name: "Copy style" }).getAttribute("aria-pressed")) === "true" && (await page.getByRole("status").filter({ hasText: "paste its style" }).count()) === 1);
+await target6.click();
+check("E6 next click pastes the style (shadow + fill) and disarms", (await target6.locator('[data-shadow="drop"]').count()) === 1 && (await page.getByRole("status").filter({ hasText: "paste its style" }).count()) === 0);
+await pressUndo();
+check("E6 paste undone in one step", (await target6.locator("[data-shadow]").count()) === 0);
+await els().first().click();
+await page.keyboard.press("Control+Alt+c");
+check("E6 Ctrl+Alt+C arms", (await page.getByRole("status").filter({ hasText: "paste its style" }).count()) === 1);
+await page.keyboard.press("Escape");
+check("E6 Esc cancels", (await page.getByRole("status").filter({ hasText: "paste its style" }).count()) === 0);
+
+// E7. Comments: add, marker, reply, resolve, delete
+await els().first().click();
+await page.getByRole("toolbar", { name: "Selection toolbar" }).getByRole("button", { name: "Comment" }).click();
+const cc = page.getByRole("region", { name: "Comments" });
+await cc.getByRole("textbox", { name: "Comment" }).fill("Please <b>check</b> the colour");
+await cc.getByRole("button", { name: "Comment", exact: true }).click();
+check("E7 thread created as plain text + marker", (await cc.getByText("Please <b>check</b> the colour").count()) === 1 && (await page.locator("[data-comment-marker]").count()) === 1 && (await cc.locator("b").count()) === 0);
+check("E7 thread nav 1 / 1 and Submit reply disabled when empty", (await cc.getByText("1 / 1").count()) === 1 && (await cc.getByRole("button", { name: "Submit reply" }).isDisabled()));
+await cc.getByRole("textbox", { name: "Reply" }).fill("Fixed");
+await cc.getByRole("button", { name: "Submit reply" }).click();
+check("E7 reply added", (await cc.getByRole("list", { name: "Replies" }).getByText("Fixed").count()) === 1);
+const d7 = await savedDoc();
+check("E7 comments stored in the document", d7.pages[0].comments.length === 1 && d7.pages[0].comments[0].replies.length === 1 && d7.pages[0].comments[0].elementId === sel.id, JSON.stringify(d7.pages[0].comments).slice(0, 200));
+check("E7 top bar badge counts open threads", (await page.getByRole("menuitem", { name: "View all comments" }).innerText()).includes("1"));
+await cc.getByRole("button", { name: "Resolve" }).click();
+check("E7 resolve closes the card and hides the marker", (await cc.count()) === 0 && (await page.locator("[data-comment-marker]").count()) === 0);
+await pressUndo();
+check("E7 resolve undone in one step", (await page.locator("[data-comment-marker]").count()) === 1);
+await page.locator("[data-comment-marker]").click();
+await cc.getByRole("button", { name: "Delete thread" }).click();
+check("E7 delete thread", (await page.locator("[data-comment-marker]").count()) === 0 && (await savedDoc()).pages[0].comments.length === 0);
+await els().first().click();
+await page.keyboard.press("Control+Alt+n");
+check("E7 Ctrl+Alt+N opens the composer", (await cc.getByRole("textbox", { name: "Comment" }).count()) === 1);
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+
+// E8. Notes drawer + Present notes (N)
+await page.getByRole("button", { name: "Notes", exact: true }).click();
+await page.getByRole("textbox", { name: "Notes" }).fill("Welcome everyone to the quarterly review");
+check("E8 notes panel: page time + character count", (await page.getByText("40 out of 5,000 characters used").count()) === 1 && (await page.getByText(/^Page time: \d+s$/).count()) === 1);
+check("E8 Download notes enabled", !(await page.getByRole("button", { name: "Download notes" }).isDisabled()));
+check("E8 notes stored on the page", (await savedDoc()).pages[0].notes === "Welcome everyone to the quarterly review");
+await page.getByRole("button", { name: "Notes", exact: true }).click();
+await page.getByRole("menuitem", { name: "Present", exact: true }).click();
+const pres8 = page.getByRole("dialog", { name: "Presentation" });
+await pres8.waitFor();
+await page.keyboard.press("n");
+check("E8 N shows speaker notes in Present", (await pres8.getByRole("complementary", { name: "Speaker notes" }).getByText("Welcome everyone").count()) === 1);
+await page.keyboard.press("Escape");
+
+// E9. Timer
+await page.getByRole("button", { name: "Show timer" }).click();
+const tm = page.getByRole("region", { name: "Timer" });
+check("E9 timer shows 05:00 with +/- 1 min", (await tm.getByRole("textbox", { name: "Edit minutes" }).inputValue()) === "05" && (await tm.getByRole("textbox", { name: "Edit seconds" }).inputValue()) === "00" && (await tm.getByRole("button", { name: "Add 1 minute" }).count()) === 1);
+await tm.getByRole("button", { name: "Start timer" }).click();
+await page.waitForTimeout(1600);
+const running = await tm.getByRole("textbox", { name: "Edit seconds" }).inputValue();
+await tm.getByRole("button", { name: "Pause timer" }).click();
+check("E9 countdown runs and pauses", running !== "00" && (await tm.getByRole("button", { name: "Start timer" }).count()) === 1, running);
+await tm.getByRole("button", { name: "Reset timer" }).click();
+check("E9 reset returns to 05:00", (await tm.getByRole("textbox", { name: "Edit minutes" }).inputValue()) === "05" && (await tm.getByRole("textbox", { name: "Edit seconds" }).inputValue()) === "00");
+await tm.getByRole("button", { name: "Hide timer" }).click();
+
+// E10. Grid view: add / duplicate / delete / reorder / Esc
+await page.getByRole("button", { name: "Grid view" }).click();
+const gv = page.getByRole("region", { name: "Grid view" });
+const tiles = () => gv.locator("[data-grid-tile]");
+check("E10 grid view replaces the canvas", (await gv.count()) === 1 && (await page.locator('[data-ruler="x"]').count()) === 0 && (await tiles().count()) === 1);
+await gv.getByRole("button", { name: "Add page", exact: true }).click();
+await gv.getByRole("button", { name: "Duplicate page" }).click();
+check("E10 add + duplicate", (await tiles().count()) === 3);
+await gv.getByRole("button", { name: "Delete page" }).click();
+check("E10 delete", (await tiles().count()) === 2);
+const order0 = (await savedDoc()).pages.map((p) => p.id);
+await tiles().nth(1).dragTo(tiles().nth(0), { targetPosition: { x: 10, y: 40 } });
+const order1 = (await savedDoc()).pages.map((p) => p.id);
+check("E10 drag reorders pages", order1[0] === order0[1] && order1[1] === order0[0], `${order0} -> ${order1}`);
+await pressUndo();
+check("E10 reorder undone in one step", (await savedDoc()).pages.map((p) => p.id).join() === order0.join());
+await page.keyboard.press("Escape");
+check("E10 Esc closes grid view", (await gv.count()) === 0 && (await page.locator('[data-ruler="x"]').count()) === 1);
+
+// E11. View prefs persist across reload
+await page.waitForTimeout(800);
+await page.reload();
+await page.getByRole("banner").waitFor();
+check("E11 rulers/margins persist after reload", (await page.locator('[data-ruler="x"]').count()) === 1 && (await page.locator('[data-overlay="margins"]').count()) === 1);
+await page.screenshot({ path: join(OUT, "batch4a-editor.png") });
+await page.keyboard.press("Shift+R");
+
+// ================= Batch 4B: tables, photo grids, charts =================
+page.once("dialog", (d) => d.accept().catch(() => {}));
+await page.getByRole("menuitem", { name: "File" }).click();
+await page.getByRole("menuitem", { name: /^New presentation/ }).click();
+await page.getByRole("button", { name: "Fit to screen" }).click();
+await settle();
+const openElements4b = async () => {
+  await page.getByRole("tab", { name: "Elements" }).click();
+  if (!(await page.getByRole("region", { name: "Tables" }).count())) await page.getByRole("tab", { name: "Elements" }).click();
+  await page.getByRole("region", { name: "Tables" }).waitFor();
+};
+await openElements4b();
+
+// F1. Elements: Tables / Grids / Charts sections
+check("F1 Elements has 7 tables, 12 grids, 8 chart categories",
+  (await page.getByRole("region", { name: "Tables" }).getByRole("button").count()) === 7 &&
+  (await page.getByRole("region", { name: "Grids" }).getByRole("button", { name: /^Grid, \d+ cells?$/ }).count()) === 12 &&
+  (await page.getByRole("region", { name: "Charts" }).locator("[data-chart-preset]").count()) === 8);
+
+// F2. Grid: insert fills the page; click-to-assign and drop into slots; spacing; pan mode
+await page.locator('[data-layout="2-cols"]').click();
+const gridEl = page.locator("[data-element-id]").filter({ has: page.locator("[data-slot]") });
+check("F2 grid inserted with 2 empty slots", (await gridEl.count()) === 1 && (await gridEl.locator('[data-slot-state="empty"]').count()) === 2);
+const redPath = join(OUT, "red.png");
+writeFileSync(redPath, Buffer.from((await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 64; c.height = 48; const x = c.getContext("2d"); x.fillStyle = "#ff0000"; x.fillRect(0, 0, 64, 48); return c.toDataURL("image/png"); })).split(",")[1], "base64"));
+await page.getByRole("tab", { name: "Uploads" }).click();
+await page.locator('input[type="file"]').setInputFiles(redPath);
+const redBtn = page.getByRole("button", { name: /red\.png/ }).first();
+await redBtn.waitFor();
+await redBtn.click();
+check("F2 click-to-add fills the first empty slot", (await gridEl.locator('[data-slot="0"][data-slot-state="filled"]').count()) === 1);
+const steps0 = (await savedDoc()).pages[0].elements.length;
+await redBtn.dragTo(gridEl.locator('[data-slot="1"]'));
+await settle();
+check("F2 drop onto a slot fills it (no new element)", (await gridEl.locator('[data-slot-state="filled"]').count()) === 2 && (await savedDoc()).pages[0].elements.length === steps0);
+await gridEl.locator('[data-slot="0"]').click();
+await page.getByRole("button", { name: /^Spacing, / }).click();
+await page.getByRole("spinbutton", { name: "Grid spacing" }).fill("30");
+const gdoc = (await savedDoc()).pages[0].elements.find((e) => e.type === "grid");
+check("F2 grid spacing = 30, page-filling layout", gdoc?.gap === 30 && gdoc.width === docSize.width && gdoc.height === docSize.height, `gap ${gdoc?.gap}`);
+await page.keyboard.press("Escape");
+await gridEl.locator('[data-slot="0"]').dblclick();
+check("F2 double-click a filled slot enters pan/zoom", (await page.getByRole("slider", { name: "Image zoom" }).count()) === 1);
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+
+// F3. Table: insert, double-click edit, Tab moves, merge, add row, undo
+await openElements4b();
+await page.getByRole("button", { name: "Add 3 columns × 4 rows to the canvas" }).click();
+const tbl = page.locator("[data-element-id]").filter({ has: page.getByRole("table") });
+check("F3 table inserted (3 × 4 cells)", (await tbl.count()) === 1 && (await tbl.locator("[data-cell]").count()) === 12);
+await tbl.locator('[data-cell="1,0"]').dblclick();
+await page.locator("[data-cell-editor]").waitFor();
+await page.keyboard.type("Alpha");
+await page.keyboard.press("Tab");
+await page.keyboard.type("Beta");
+await page.keyboard.press("Escape");
+const tdoc = () => savedDoc().then((d) => d.pages[0].elements.find((e) => e.type === "table"));
+let t3 = await tdoc();
+check("F3 cell edit + Tab to next cell", t3.cells[1][0].text === "Alpha" && t3.cells[1][1].text === "Beta", `${t3.cells[1][0].text}|${t3.cells[1][1].text}`);
+await tbl.locator('[data-cell="0,0"]').click();
+await tbl.locator('[data-cell="0,1"]').click({ modifiers: ["Shift"] });
+await page.getByRole("menuitem", { name: "Table options" }).click();
+await page.getByRole("menuitem", { name: "Merge cells", exact: true }).click();
+t3 = await tdoc();
+check("F3 merge cells", t3.merges.length === 1 && t3.merges[0].cs === 2 && (await tbl.locator("[data-cell]").count()) === 11);
+await page.getByRole("menuitem", { name: "Table options" }).click();
+await page.getByRole("menuitem", { name: "Add row below" }).click();
+check("F3 add row", (await tdoc()).cells.length === 5);
+await pressUndo();
+t3 = await tdoc();
+check("F3 undo removes the row in one step (merge kept)", t3.cells.length === 4 && t3.merges.length === 1);
+
+// F4. Border popover: scope + pattern + weight
+await page.getByRole("button", { name: "Border", exact: true }).click();
+const bpop = page.getByRole("dialog", { name: "Border" });
+check("F4 border popover: 9 scopes, 5 patterns, weight 0-10", (await bpop.getByRole("radiogroup", { name: "Border scope" }).getByRole("radio").count()) === 9 && (await bpop.getByRole("radiogroup", { name: "Border style" }).getByRole("radio").count()) === 5 && (await bpop.getByRole("slider", { name: "Border weight" }).getAttribute("max")) === "10");
+await bpop.getByRole("radio", { name: "Outer borders" }).click();
+await bpop.getByRole("radio", { name: "Long dashes" }).click();
+await bpop.getByRole("spinbutton", { name: "Border weight" }).fill("6");
+t3 = await tdoc();
+check("F4 outer borders dashed, 6 px; inner unchanged", t3.borders.top.style === "long-dash" && t3.borders.left.width === 6 && t3.borders.innerH.style === "solid", JSON.stringify(t3.borders.top));
+// Close via the trigger: number fields stop key propagation, so Esc stays in the field.
+await page.getByRole("button", { name: "Border", exact: true }).click();
+check("F4 popover closes; focus leaves the field", (await bpop.count()) === 0 && (await page.evaluate(() => document.activeElement?.tagName)) !== "INPUT");
+
+// F5. Drag a column line (one undo step)
+const handle5 = tbl.locator('[data-track-handle="col"]').first();
+const hb5 = await handle5.boundingBox();
+const before5 = (await tdoc()).colWidths[0];
+await page.mouse.move(hb5.x + hb5.width / 2, hb5.y + 30);
+await page.mouse.down();
+await page.mouse.move(hb5.x + hb5.width / 2 + 40, hb5.y + 30, { steps: 6 });
+await page.mouse.up();
+const after5 = (await tdoc()).colWidths[0];
+await pressUndo();
+const undone5 = (await tdoc()).colWidths[0];
+check("F5 column resize by dragging; undone in one step", after5 > before5 + 0.02 && Math.abs(undone5 - before5) < 1e-9, `${before5.toFixed(3)} -> ${after5.toFixed(3)} -> ${undone5.toFixed(3)}`);
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+
+// F6. Chart: insert, edit data, switch type, paste CSV, settings
+await openElements4b();
+await page.getByRole("region", { name: "Charts" }).locator('[data-chart-preset="bar"]').click();
+check("F6 bar chart inserted as SVG", (await page.locator('[data-element-id] [data-chart="bar"]').count()) === 1);
+await page.getByRole("button", { name: "Edit chart" }).click();
+const cpanel = page.getByRole("region", { name: "Chart" });
+await cpanel.getByRole("textbox", { name: "Sales, Number of employees" }).fill("120");
+const cdoc = () => savedDoc().then((d) => d.pages[0].elements.find((e) => e.type === "chart"));
+check("F6 Data tab edits a value", (await cdoc()).data.rows[0].values[0] === 120);
+await cpanel.getByRole("combobox", { name: "Select chart type" }).selectOption("donut");
+check("F6 type switcher -> donut", (await page.locator('[data-element-id] [data-chart="donut"]').count()) === 1 && (await page.locator('[data-element-id] [data-chart="bar"]').count()) === 0);
+await cpanel.getByRole("button", { name: "Paste CSV/TSV" }).click();
+await cpanel.getByRole("textbox", { name: "Paste CSV or TSV data" }).fill("Fruit,Sold\nApples,30\nPears,20\nPlums,10");
+await cpanel.getByRole("button", { name: "Import pasted data" }).click();
+let c6 = await cdoc();
+check("F6 CSV import replaces data", c6.data.rows.length === 3 && c6.data.labelHeader === "Fruit" && c6.data.rows[2].values[0] === 10);
+await cpanel.getByRole("tab", { name: "Settings" }).click();
+await cpanel.getByRole("switch", { name: "Legend" }).check();
+c6 = await cdoc();
+check("F6 Settings: legend on", c6.legend === true);
+await page.keyboard.press("Escape");
+
+// F7. Exports: PNG pixels (grid slot, table border, donut), PPTX native table
+await openDownload("PNG");
+await dlDialog().getByRole("slider", { name: "Size" }).fill("1");
+const t7 = dlDialog().getByRole("switch", { name: "Transparent background" });
+if ((await t7.getAttribute("aria-checked")) === "true") await t7.click();
+const png7 = await runDownload();
+const doc7 = await savedDoc();
+const tb7 = doc7.pages[0].elements.find((e) => e.type === "table");
+const ch7 = doc7.pages[0].elements.find((e) => e.type === "chart");
+const px7 = await page.evaluate(
+  async ([b64, size, tb, ch]) => {
+    const i = new Image();
+    i.src = `data:image/png;base64,${b64}`;
+    await i.decode();
+    const c = document.createElement("canvas");
+    c.width = i.width;
+    c.height = i.height;
+    const x = c.getContext("2d");
+    x.drawImage(i, 0, 0);
+    const k = i.width / size.width;
+    const at = (px, py) => Array.from(x.getImageData(Math.round(px * k), Math.round(py * k), 1, 1).data);
+    let blue = 0;
+    const d = x.getImageData(Math.round(ch.x * k), Math.round(ch.y * k), Math.round(ch.width * k), Math.round(ch.height * k)).data;
+    for (let j = 0; j < d.length; j += 4) if (d[j + 2] > 200 && d[j] < 120) blue++;
+    // Table edge pixels that are dark (#111827), not chart blue: scan the left border.
+    let dark = 0;
+    for (let yy = tb.y; yy < tb.y + tb.height; yy += 2) {
+      const [r, g, b] = at(tb.x, yy);
+      if (r < 90 && g < 90 && b < 90) dark++;
+    }
+    return { slot: at(size.width / 4, size.height / 2), dark, blue, w: i.width };
+  },
+  [Buffer.from(png7.bytes).toString("base64"), docSize, tb7, ch7],
+);
+check("F7 PNG: grid slot image, table border and donut slices render", px7.slot[0] > 200 && px7.slot[1] < 60 && px7.dark > 10 && px7.blue > 500, JSON.stringify(px7));
+await openDownload("PPTX");
+const ppt7 = await runDownload();
+const pz7 = await JSZip.loadAsync(ppt7.bytes);
+const sx7 = await pz7.file("ppt/slides/slide1.xml").async("string");
+check("F7 PPTX: native table (merged span, cell text) + grid/chart pictures", sx7.includes("<a:tbl>") && /gridSpan="2"/.test(sx7) && sx7.includes(">Alpha<") && (sx7.match(/<p:pic>/g) ?? []).length >= 2);
+await page.keyboard.press("Escape");
+
+// F8. Present + view-only render all three
+await page.getByRole("menuitem", { name: "Present", exact: true }).click();
+const pres8b = page.getByRole("dialog", { name: "Presentation" });
+await pres8b.waitFor();
+check("F8 Present renders table, grid and chart", (await pres8b.getByRole("table").count()) === 1 && (await pres8b.locator('[data-slot-state="filled"]').count()) === 2 && (await pres8b.locator('[data-chart="donut"]').count()) === 1);
+await page.keyboard.press("Escape");
+await page.getByRole("menuitem", { name: "Share" }).click();
+await shareDialog().getByRole("button", { name: "Copy view-only link" }).click();
+const vurl = await page.evaluate(() => navigator.clipboard.readText());
+await page.keyboard.press("Escape");
+const snap8 = await page.evaluate(() => localStorage.getItem("easel:preview:v1"));
+const vctx8 = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+const v8 = await vctx8.newPage();
+await v8.goto(BASE + "/view");
+await v8.evaluate((s) => localStorage.setItem("easel:preview:v1", s), snap8);
+await v8.goto(vurl.replace(/^https?:\/\/[^/]+/, BASE));
+await v8.getByText(/^Page 1 \/ \d+$/).waitFor();
+const v8c = [await v8.getByRole("table").count(), await v8.locator('[data-slot-state="filled"]').count(), await v8.locator('[data-chart="donut"]').count(), await v8.locator("[data-track-handle]").count()];
+check("F8 view-only renders table, grid and chart (no editing affordances)", v8c.join() === "1,2,1,0", v8c.join());
+await vctx8.close();
+await page.screenshot({ path: join(OUT, "batch4b-editor.png") });
+
+// ================= Batch 4B-2: chart library, themes, type switching =================
+page.once("dialog", (d) => d.accept().catch(() => {}));
+await page.getByRole("menuitem", { name: "File" }).click();
+await page.getByRole("menuitem", { name: /^New presentation/ }).click();
+await page.getByRole("button", { name: "Fit to screen" }).click();
+await settle();
+await openElements4b();
+const chartsRoot = page.getByRole("region", { name: "Charts" });
+await chartsRoot.getByRole("button", { name: "See all" }).click();
+const lib = page.getByRole("tabpanel");
+await lib.getByRole("heading", { name: "Charts", exact: true }).waitFor();
+const catNames = ["Bar charts", "Line charts", "Pie and donut charts", "Area charts", "Scatter and dot charts", "Hierarchy charts", "Infographic charts", "Other charts"];
+const catCounts = [];
+for (const n of catNames) catCounts.push(await lib.getByRole("region", { name: n }).locator("[data-chart-preset]").count());
+check("G1 Charts library: back, search, Start with data, 8 categories", (await lib.getByRole("button", { name: "Go back" }).count()) === 1 && (await lib.getByRole("searchbox", { name: "Search charts" }).or(lib.getByLabel("Search charts")).count()) === 1 && (await lib.getByRole("button", { name: "Start with data" }).count()) === 1 && catCounts.join() === "5,4,3,2,2,2,3,3", catCounts.join());
+check("G1 thumbnails are SVG previews", (await lib.locator("[data-chart-preset] svg[data-chart]").count()) === 24);
+await lib.getByRole("region", { name: "Pie and donut charts" }).getByRole("button", { name: "See all" }).click();
+check("G2 See all adds themed design variants", (await lib.getByRole("region", { name: "Pie and donut charts" }).locator("[data-chart-preset]").count()) === 12);
+await lib.getByRole("region", { name: "Pie and donut charts" }).getByRole("button", { name: "Show less" }).click();
+await lib.getByLabel("Search charts").fill("gauge");
+check("G3 search finds the gauge", (await lib.locator("[data-chart-preset]").count()) === 1 && (await lib.locator('[data-chart-preset="semi-donut"]').count()) === 1);
+await lib.getByLabel("Search charts").fill("");
+
+// G4. Start with data -> bar chart + chart panel on the Data tab
+await lib.getByRole("button", { name: "Start with data" }).click();
+const gpanel = page.getByRole("region", { name: "Chart" });
+await gpanel.waitFor();
+check("G4 Start with data inserts a chart and opens the Data tab", (await page.locator('[data-element-id] [data-chart="bar"]').count()) === 1 && (await gpanel.getByRole("tab", { name: "Data" }).getAttribute("aria-selected")) === "true" && (await gpanel.getByRole("table", { name: "Chart data" }).count()) === 1);
+const chartsDoc = () => savedDoc().then((d) => d.pages[0].elements.filter((e) => e.type === "chart"));
+const g4 = (await chartsDoc())[0];
+
+// G5. Type switch keeps data; one undo step
+const typeOptions = await gpanel.getByRole("combobox", { name: "Select chart type" }).locator("option").count();
+await gpanel.getByRole("combobox", { name: "Select chart type" }).selectOption("radar");
+let g5 = (await chartsDoc())[0];
+check("G5 type dropdown lists every type; switch to radar keeps the data", typeOptions === 20 && g5.chartType === "radar" && JSON.stringify(g5.data) === JSON.stringify(g4.data) && (await page.locator('[data-element-id] [data-chart="radar"]').count()) === 1, `${typeOptions} types`);
+for (const t of ["treemap", "progress-ring", "funnel", "semi-donut", "bubble", "area-stacked", "bar-horizontal-stacked", "histogram"]) await gpanel.getByRole("combobox", { name: "Select chart type" }).selectOption(t);
+check("G5 switching through 8 more types renders each", (await page.locator('[data-element-id] [data-chart="histogram"]').count()) === 1 && errors.length === 0);
+// Undo shortcuts ignore keys typed into the <select>: move focus off it first (panel stays open).
+await page.evaluate(() => document.activeElement?.blur());
+await pressUndo();
+g5 = (await chartsDoc())[0];
+check("G5 undo steps back one type at a time", g5.chartType === "bar-horizontal-stacked", g5.chartType);
+
+// G6. Settings: theme picker + fill style + point style
+await gpanel.getByRole("tab", { name: "Settings" }).click();
+const themes = gpanel.getByRole("radiogroup", { name: "Colour theme" }).getByRole("radio");
+check("G6 9 colour themes", (await themes.count()) === 9);
+await gpanel.getByRole("radio", { name: "Dark contrast" }).click();
+let g6 = (await chartsDoc())[0];
+check("G6 Dark contrast theme recolours data and background", g6.palette === "dark" && g6.background === "#0f172a" && g6.data.series[0].color === "#38bdf8");
+await gpanel.getByRole("radiogroup", { name: "Fill" }).getByRole("radio", { name: "Gradient" }).click();
+check("G6 gradient fill renders SVG gradients", (await page.locator("[data-element-id] [data-chart] linearGradient").count()) > 0 && (await chartsDoc())[0].fillStyle === "gradient");
+await gpanel.getByRole("combobox", { name: "Select chart type" }).selectOption("line");
+await gpanel.getByRole("radiogroup", { name: "Points" }).getByRole("radio", { name: "Outlined" }).click();
+await gpanel.getByRole("radiogroup", { name: "Lines" }).getByRole("radio", { name: "Smooth" }).click();
+g6 = (await chartsDoc())[0];
+check("G6 line: outlined points + smooth", g6.pointStyle === "outlined" && g6.smooth === true && g6.chartType === "line");
+await pressUndo();
+check("G6 undo reverts only the last setting", (await chartsDoc())[0].smooth === false && (await chartsDoc())[0].pointStyle === "outlined");
+await page.keyboard.press("Escape");
+
+// G7. Insert one chart from each category (pie long labels too)
+await openElements4b();
+await chartsRoot.getByRole("button", { name: "See all" }).click();
+for (const id of ["pie", "progress-ring", "treemap", "bubble", "funnel"]) await lib.locator(`[data-chart-preset="${id}"][data-chart-theme="classic"]`).first().click();
+const charts7 = await chartsDoc();
+check("G7 inserts from the library (6 charts on the page)", charts7.length === 6 && ["pie", "progress-ring", "treemap", "bubble", "funnel"].every((t) => charts7.some((c) => c.chartType === t)));
+// Pie labels stay inside the chart box on screen
+const pieEl = page.locator("[data-element-id]").filter({ has: page.locator('[data-chart="pie"]') });
+const pb = await pieEl.boundingBox();
+const pieText = await pieEl.locator("text").evaluateAll((ns) => ns.map((n) => n.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right })));
+check("G7 pie labels inside the chart box", pieText.length > 0 && pieText.every((r) => r.l >= pb.x - 1 && r.r <= pb.x + pb.width + 1), JSON.stringify({ box: [Math.round(pb.x), Math.round(pb.x + pb.width)], min: Math.round(Math.min(...pieText.map((t) => t.l))), max: Math.round(Math.max(...pieText.map((t) => t.r))) }));
+await page.keyboard.press("Escape");
+
+// G8. Exports: PNG has the chart colours; PPTX has a picture with alt text per chart
+await openDownload("PNG");
+await dlDialog().getByRole("slider", { name: "Size" }).fill("1");
+const png8 = await runDownload();
+const colours8 = await page.evaluate(async (b64) => {
+  const i = new Image();
+  i.src = `data:image/png;base64,${b64}`;
+  await i.decode();
+  const c = document.createElement("canvas");
+  c.width = i.width;
+  c.height = i.height;
+  const x = c.getContext("2d");
+  x.drawImage(i, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  const set = new Set();
+  for (let j = 0; j < d.length; j += 4 * 97) set.add((d[j] >> 4) * 256 + (d[j + 1] >> 4) * 16 + (d[j + 2] >> 4));
+  return set.size;
+}, Buffer.from(png8.bytes).toString("base64"));
+check("G8 PNG export draws the charts", colours8 > 20, `${colours8} colour buckets`);
+await openDownload("PPTX");
+const ppt8 = await runDownload();
+const sx8 = await (await JSZip.loadAsync(ppt8.bytes)).file("ppt/slides/slide1.xml").async("string");
+const alts = [...sx8.matchAll(/descr="([^"]*)"/g)].map((m) => m[1]);
+check("G8 PPTX: one picture per chart with a data summary as alt text", (sx8.match(/<p:pic>/g) ?? []).length === 6 && alts.filter((a) => / chart of /.test(a)).length === 6, alts.slice(0, 2).join(" | "));
+await page.keyboard.press("Escape");
+
+// G9. Present + view-only render every chart
+await page.getByRole("menuitem", { name: "Present", exact: true }).click();
+const pres9 = page.getByRole("dialog", { name: "Presentation" });
+await pres9.waitFor();
+check("G9 Present renders all 6 charts", (await pres9.locator("[data-chart]").count()) === 6);
+await page.keyboard.press("Escape");
+await page.getByRole("menuitem", { name: "Share" }).click();
+await shareDialog().getByRole("button", { name: "Copy view-only link" }).click();
+const vurl9 = await page.evaluate(() => navigator.clipboard.readText());
+await page.keyboard.press("Escape");
+const snap9 = await page.evaluate(() => localStorage.getItem("easel:preview:v1"));
+const vctx9 = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+const v9 = await vctx9.newPage();
+await v9.goto(BASE + "/view");
+await v9.evaluate((s) => localStorage.setItem("easel:preview:v1", s), snap9);
+await v9.goto(vurl9.replace(/^https?:\/\/[^/]+/, BASE));
+await v9.getByText(/^Page 1 \/ \d+$/).waitFor();
+check("G9 view-only renders all 6 charts", (await v9.locator("[data-chart]").count()) === 6);
+await vctx9.close();
+await page.screenshot({ path: join(OUT, "batch4b2-editor.png") });
 
 check("no console/page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();

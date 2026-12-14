@@ -5,6 +5,7 @@ import { ImagePlus } from "lucide-react";
 import { getSelectedElements, useEditor } from "@/store/editor";
 import { getMediaStore, type MediaAsset } from "@/lib/media";
 import { fillFrame } from "../imageActions";
+import { fillSlot } from "../dataActions";
 import { dragProps, insertAtCenter } from "./insert";
 
 /**
@@ -38,6 +39,17 @@ export function UploadsPanel() {
     if (sel.length === 1 && sel[0].type === "frame" && !sel[0].locked) {
       fillFrame(sel[0].id, u);
       return;
+    }
+    // Batch 4B: with a grid selected, fill the selected slot (else the first empty one).
+    if (sel.length === 1 && sel[0].type === "grid" && !sel[0].locked) {
+      const g = sel[0];
+      const st = useEditor.getState();
+      const index = st.slotSel?.id === g.id ? st.slotSel.index : g.cells.findIndex((_, i) => !g.slots[i]);
+      if (index >= 0) {
+        fillSlot(g.id, index, u);
+        st.setSlotSel({ id: g.id, index });
+        return;
+      }
     }
     void insertAtCenter({ kind: "image", src: u.src, width: u.width, height: u.height });
   }

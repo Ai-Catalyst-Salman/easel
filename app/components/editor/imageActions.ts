@@ -1,5 +1,6 @@
 "use client";
 
+import { fillSlot } from "./dataActions";
 import { getActivePage, getSelectedElements, useEditor } from "@/store/editor";
 import type { EditorElement, FrameElement, ImageAdjust, ImageElement, ImageFill } from "@/lib/schema";
 import { DEFAULT_ADJUST, FULL_CROP, findPreset } from "@/lib/imageFilters";
@@ -157,8 +158,10 @@ export async function pickAndReplace(id: string): Promise<string | null> {
     const asset = await getMediaStore().put(file);
     useEditor.getState().addUpload(asset);
     const el = getActivePage().elements.find((e) => e.id === id);
+    const slot = useEditor.getState().slotSel;
     if (el?.type === "frame") fillFrame(id, asset);
     else if (el?.type === "image") replaceImage(id, asset);
+    else if (el?.type === "grid" && slot?.id === id) fillSlot(id, slot.index, asset);
     return null;
   } catch (e) {
     return (e as Error).message;

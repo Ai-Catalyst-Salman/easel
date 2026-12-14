@@ -6,10 +6,15 @@ import { PageView } from "./PageView";
 import { SelectionOverlay } from "./SelectionOverlay";
 import { stageApi } from "./stageApi";
 import { aabb, snapMove, unionAABB, type AABB } from "@/lib/geometry";
-import { createFrame, createImage, createPairing, createShape, createSvg, createText, type TextPreset } from "@/lib/factory";
+import { CHART_THEMES, chartPreset } from "@/lib/chartCatalog";
+import { createChart, createChartFromPreset, createFrame, createGrid, createImage, createPairing, createShape, createSvg, createTable, createText, type TextPreset } from "@/lib/factory";
+import { TABLE_PRESETS } from "@/lib/table";
+import { gridLayout, slotBoxes } from "@/lib/grid";
+import { CHART_TYPES } from "@/lib/chart";
+import { enterSlotPan, fillSlot, gridSlotAt, startCellEdit, tableCellAt } from "./dataActions";
 import { isImageSrcAllowed } from "@/lib/io";
 import { getMediaStore } from "@/lib/media";
-import type { FrameMaskKind, ShapeElement } from "@/lib/schema";
+import type { ChartTypeName, FrameMaskKind, ShapeElement } from "@/lib/schema";
 import { frameLayout } from "@/lib/frames";
 import { panFocus } from "@/lib/imageFilters";
 import { enterPan, fillFrame, frameAt, startCrop } from "./imageActions";
@@ -17,6 +22,7 @@ import { CropOverlay } from "./CropOverlay";
 import { sanitizeSvg } from "@/lib/sanitize";
 import { FONT_PAIRINGS, loadFont } from "@/lib/fonts";
 import { DrawLayer } from "./DrawLayer";
+import { CommentMarkers, CopyStyleChip, GuidesLayer, MarginBleed, RULER, Rulers } from "./CanvasOverlays";
 
 export const DND_MIME = "application/x-easel-insert+json";
 
@@ -26,7 +32,10 @@ export type InsertPayload =
   | { kind: "pairing"; id: string }
   | { kind: "svg"; markup: string; name?: string; strokeWidth?: number; recolor?: boolean }
   | { kind: "image"; src: string; width: number; height: number }
-  | { kind: "frame"; mask: FrameMaskKind };
+  | { kind: "frame"; mask: FrameMaskKind }
+  | { kind: "table"; preset: string }
+  | { kind: "grid"; layout: string }
+  | { kind: "chart"; chartType: ChartTypeName; preset?: string; theme?: string };
 
 const PAD = 48;
 
@@ -60,8 +69,33 @@ export async function insertPayloadAt(payload: InsertPayload, cx: number, cy: nu
       if (markup) addElement(createSvg(markup, cx, cy, { name: payload.name, strokeWidth: payload.strokeWidth, recolor: payload.recolor }));
       return;
     }
+    case "table": {
+      const preset = TABLE_PRESETS.find((p) => p.id === payload.preset);
+      if (preset) addElement(createTable(preset, cx, cy, doc.size.width, doc.size.height));
+      return;
+    }
+    case "grid": {
+      // A new grid fills the page, as observed (parity §2).
+      const layout = gridLayout(payload.layout);
+      if (layout) addElement(createGrid(layout, { x: 0, y: 0, width: doc.size.width, height: doc.size.height }));
+      return;
+    }
+    case "chart": {
+      const preset = payload.preset ? chartPreset(payload.preset) : undefined;
+      if (preset) addElement(createChartFromPreset(preset, cx, cy, payload.theme && CHART_THEMES.some((t) => t.id === payload.theme) ? payload.theme : "classic"));
+      else if (CHART_TYPES.some((t) => t.type === payload.chartType)) addElement(createChart(payload.chartType, cx, cy));
+      return;
+    }
     case "image": {
       if (!isImageSrcAllowed(payload.src)) return;
+      // Dropping an image on a grid slot fills that slot.
+      const slot = gridSlotAt(cx, cy);
+      if (slot) {
+        fillSlot(slot.id, slot.index, payload);
+        useEditor.getState().select([slot.id]);
+        useEditor.getState().setSlotSel({ id: slot.id, index: slot.index });
+        return;
+      }
       // Dropping an image on a frame fills the frame instead of adding a new element.
       const frame = frameAt(cx, cy);
       if (frame) {
@@ -85,6 +119,10 @@ export function Stage() {
   const drawing = useEditor((s) => s.drawing);
   const cropping = useEditor((s) => s.crop !== null);
   const pageIndex = useEditor((s) => s.doc.pages.findIndex((p) => p.id === s.activePageId));
+  const showRulers = useEditor((s) => s.view.rulers);
+  const painting = useEditor((s) => s.styleSource !== null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const [marquee, setMarquee] = useState<AABB | null>(null);
@@ -112,6 +150,28 @@ export function Stage() {
     setViewport({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
+
+  // Page origin relative to the stage wrapper (rulers track scroll and zoom).
+  const measureOrigin = useCallback(() => {
+    const p = pageRef.current?.getBoundingClientRect();
+    const w = wrapRef.current?.getBoundingClientRect();
+    if (p && w) setOrigin((o) => (Math.abs(o.x - (p.left - w.left)) < 0.5 && Math.abs(o.y - (p.top - w.top)) < 0.5 ? o : { x: p.left - w.left, y: p.top - w.top }));
+  }, []);
+  useLayoutEffect(() => {
+    if (!showRulers) return;
+    measureOrigin();
+    const el = scrollRef.current!;
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(measureOrigin);
+    };
+    el.addEventListener("scroll", on, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", on);
+      cancelAnimationFrame(raf);
+    };
+  }, [showRulers, measureOrigin, zoom, viewport.w, viewport.h, size.width, size.height]);
 
   const zoomAt = useCallback(
     (zoom: number, clientX: number, clientY: number) => {
@@ -171,6 +231,14 @@ export function Stage() {
     const [sx, sy] = toPage(e.clientX, e.clientY);
     const captureTarget = e.currentTarget as HTMLElement;
 
+    // Copy style armed: the next click pastes the style (one undo step) or cancels on empty canvas.
+    if (store.styleSource) {
+      e.preventDefault();
+      if (elNode) store.applyCopiedStyle(elNode.dataset.elementId!);
+      else store.cancelCopyStyle();
+      return;
+    }
+
     if (store.editingId) {
       (document.activeElement as HTMLElement | null)?.blur();
     }
@@ -209,11 +277,44 @@ export function Stage() {
       startPan(e, id);
       return;
     }
+    if ((e.target as HTMLElement).closest("[data-cell-editor]")) return;
+
+    // Batch 4B: in a selected table, press/drag selects cells (Shift extends) instead of moving.
+    const hitEl = getActivePage().elements.find((x) => x.id === id);
+    if (hitEl?.type === "table" && !hitEl.locked && store.selectedIds.length === 1 && store.selectedIds[0] === id) {
+      const cell = tableCellAt(hitEl, sx, sy);
+      if (cell) {
+        e.preventDefault();
+        const prev = store.cellSel?.id === id ? store.cellSel.range : null;
+        const anchor = e.shiftKey && prev ? { r: prev.r0, c: prev.c0 } : cell;
+        store.setCellEdit(null);
+        store.setCellSel({ id, range: { r0: anchor.r, c0: anchor.c, r1: cell.r, c1: cell.c } });
+        const move = (ev: PointerEvent) => {
+          const [px, py] = toPage(ev.clientX, ev.clientY);
+          const t = getActivePage().elements.find((x) => x.id === id);
+          if (t?.type !== "table") return;
+          const c2 = tableCellAt(t, px, py);
+          if (c2) useEditor.getState().setCellSel({ id, range: { r0: anchor.r, c0: anchor.c, r1: c2.r, c1: c2.c } });
+        };
+        const up = () => {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", up);
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+        return;
+      }
+    }
     if (e.shiftKey) {
       store.toggleSelect(id);
       return;
     }
     if (!store.selectedIds.includes(id)) store.select([id]);
+    if (hitEl?.type === "grid") {
+      const hit = gridSlotAt(sx, sy);
+      const index = hit && hit.id === id ? hit.index : null;
+      useEditor.getState().setSlotSel(index === null ? null : { id, index });
+    }
 
     const pageNow = getActivePage();
     const selIds = new Set(useEditor.getState().selectedIds);
@@ -223,6 +324,8 @@ export function Stage() {
     const startBox = unionAABB(moving.map(aabb))!;
     const targets = pageNow.elements.filter((el) => !selIds.has(el.id)).map(aabb);
     const { width, height } = useEditor.getState().doc.size;
+    const rulerGuides = useEditor.getState().view.rulers ? (pageNow.guides ?? []) : [];
+    const extra = { x: rulerGuides.filter((g) => g.axis === "x").map((g) => g.pos), y: rulerGuides.filter((g) => g.axis === "y").map((g) => g.pos) };
     let started = false;
     const pointerId = e.pointerId;
 
@@ -245,6 +348,7 @@ export function Stage() {
           targets,
           { width, height },
           6 / z,
+          extra,
         );
         dx += snap.dx;
         dy += snap.dy;
@@ -270,12 +374,14 @@ export function Stage() {
   /** Frame pan mode: drag moves the image inside its mask (one undo step per drag). */
   function startPan(e: React.PointerEvent, id: string) {
     const el = getActivePage().elements.find((x) => x.id === id);
-    if (el?.type !== "frame" || !el.image) return;
-    const img = el.image;
+    // Grids pan the selected slot's picture; frames their single image.
+    const slotIndex = el?.type === "grid" ? (useEditor.getState().slotSel?.id === id ? useEditor.getState().slotSel!.index : -1) : -1;
+    const img = el?.type === "frame" ? el.image : el?.type === "grid" ? el.slots[slotIndex] : undefined;
+    if (!el || !img) return;
     const captureTarget = e.currentTarget as HTMLElement;
     captureTarget.setPointerCapture(e.pointerId);
     useEditor.getState().beginGesture();
-    const hole = frameLayout(el.mask, el.width, el.height).hole;
+    const hole = el.type === "frame" ? frameLayout(el.mask, el.width, el.height).hole : slotBoxes(el as Extract<typeof el, { type: "grid" }>)[slotIndex];
     const a = (el.rotation * Math.PI) / 180;
     const sx = e.clientX;
     const sy = e.clientY;
@@ -286,7 +392,11 @@ export function Stage() {
       const dx = gx * Math.cos(a) + gy * Math.sin(a);
       const dy = -gx * Math.sin(a) + gy * Math.cos(a);
       const f = panFocus(img.naturalWidth, img.naturalHeight, hole, img.scale, img.focusX, img.focusY, img.flipX ? -dx : dx, img.flipY ? -dy : dy);
-      useEditor.getState().updateElements([id], (cur) => (cur.type === "frame" && cur.image ? { image: { ...cur.image, ...f } } : {}));
+      useEditor.getState().updateElements([id], (cur) => {
+        if (cur.type === "frame" && cur.image) return { image: { ...cur.image, ...f } };
+        if (cur.type === "grid" && cur.slots[slotIndex]) return { slots: cur.slots.map((sl, i) => (i === slotIndex && sl ? { ...sl, ...f } : sl)) };
+        return {};
+      });
     };
     const up = () => {
       captureTarget.removeEventListener("pointermove", move);
@@ -305,9 +415,24 @@ export function Stage() {
     if (!elNode) return;
     const el = getActivePage().elements.find((x) => x.id === elNode.dataset.elementId);
     if (!el || el.locked) return;
+    if ((e.target as HTMLElement).closest("[data-cell-editor]")) return;
+    const [px, py] = toPage(e.clientX, e.clientY);
     if (el.type === "text") useEditor.getState().setEditing(el.id);
     else if (el.type === "image") void startCrop(el.id);
     else if (el.type === "frame" && el.image) enterPan(el.id);
+    else if (el.type === "table") {
+      const cell = tableCellAt(el, px, py);
+      if (cell) startCellEdit(el.id, cell.r, cell.c);
+    } else if (el.type === "grid") {
+      const hit = gridSlotAt(px, py);
+      if (hit && hit.id === el.id) {
+        if (el.slots[hit.index]) enterSlotPan(el.id, hit.index);
+        else useEditor.getState().setSlotSel(hit);
+      }
+    } else if (el.type === "chart") {
+      useEditor.getState().select([el.id]);
+      useEditor.getState().setSidePanel("chart");
+    }
   }
 
   // ---- Drag & drop: from side panel or from the OS ----
@@ -347,46 +472,56 @@ export function Stage() {
   const innerH = Math.max(viewport.h, scaledH + PAD * 2);
 
   return (
-    <div
-      ref={scrollRef}
-      className="relative min-h-0 flex-1 overflow-auto bg-neutral-200/70"
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onPointerDown={(e) => {
-        // Clicking the grey area outside the page clears the selection.
-        if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.stageBackdrop) {
-          useEditor.getState().select([]);
-          (document.activeElement as HTMLElement | null)?.blur();
-        }
-      }}
-    >
-      <div data-stage-backdrop="1" className="flex items-center justify-center" style={{ width: innerW, height: innerH }}>
-        <div
-          ref={pageRef}
-          role="group"
-          aria-label={`Page ${Math.max(0, pageIndex) + 1}`}
-          className="relative shrink-0 bg-white shadow-[0_2px_12px_rgba(0,0,0,0.12)]"
-          style={{ width: scaledW, height: scaledH, touchAction: "none" }}
-          onPointerDown={onPointerDown}
-          onDoubleClick={onDoubleClick}
-        >
-          <div style={{ width: size.width, height: size.height, transform: `scale(${zoom})`, transformOrigin: "0 0" }}>
-            <PageView page={page} width={size.width} height={size.height} interactive editingId={editingId} />
+    <div ref={wrapRef} className="relative flex min-h-0 flex-1 flex-col">
+      {showRulers && <Rulers zoom={zoom} origin={origin} viewport={{ w: viewport.w + RULER, h: viewport.h + RULER }} toPage={toPage} />}
+      <CopyStyleChip />
+      <div
+        ref={scrollRef}
+        className="relative min-h-0 flex-1 overflow-auto bg-neutral-200/70"
+        style={showRulers ? { marginLeft: RULER, marginTop: RULER } : undefined}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+        onPointerDown={(e) => {
+          // Clicking the grey area outside the page clears the selection.
+          if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.stageBackdrop) {
+            useEditor.getState().cancelCopyStyle();
+            useEditor.getState().select([]);
+            (document.activeElement as HTMLElement | null)?.blur();
+          }
+        }}
+      >
+        <div data-stage-backdrop="1" className="flex items-center justify-center" style={{ width: innerW, height: innerH }}>
+          <div
+            ref={pageRef}
+            role="group"
+            aria-label={`Page ${Math.max(0, pageIndex) + 1}`}
+            className="relative shrink-0 bg-white shadow-[0_2px_12px_rgba(0,0,0,0.12)]"
+            style={{ width: scaledW, height: scaledH, touchAction: "none" }}
+            data-painting={painting ? "1" : undefined}
+            onPointerDown={onPointerDown}
+            onDoubleClick={onDoubleClick}
+          >
+            <div style={{ width: size.width, height: size.height, transform: `scale(${zoom})`, transformOrigin: "0 0" }}>
+              <PageView page={page} width={size.width} height={size.height} interactive editingId={editingId} />
+            </div>
+            <MarginBleed zoom={zoom} width={size.width} height={size.height} />
+            {showRulers && !drawing && <GuidesLayer zoom={zoom} toPage={toPage} />}
+            {!drawing && !cropping && !painting && <SelectionOverlay zoom={zoom} toPage={toPage} />}
+            {!drawing && !cropping && <CommentMarkers zoom={zoom} />}
+            {cropping && <CropOverlay zoom={zoom} />}
+            {drawing && <DrawLayer zoom={zoom} width={size.width} height={size.height} toPage={toPage} />}
+            {marquee && (
+              <div
+                className="pointer-events-none absolute border border-violet-500 bg-violet-500/10"
+                style={{
+                  left: marquee.minX * zoom,
+                  top: marquee.minY * zoom,
+                  width: (marquee.maxX - marquee.minX) * zoom,
+                  height: (marquee.maxY - marquee.minY) * zoom,
+                }}
+              />
+            )}
           </div>
-          {!drawing && !cropping && <SelectionOverlay zoom={zoom} toPage={toPage} />}
-          {cropping && <CropOverlay zoom={zoom} />}
-          {drawing && <DrawLayer zoom={zoom} width={size.width} height={size.height} toPage={toPage} />}
-          {marquee && (
-            <div
-              className="pointer-events-none absolute border border-violet-500 bg-violet-500/10"
-              style={{
-                left: marquee.minX * zoom,
-                top: marquee.minY * zoom,
-                width: (marquee.maxX - marquee.minX) * zoom,
-                height: (marquee.maxY - marquee.minY) * zoom,
-              }}
-            />
-          )}
         </div>
       </div>
     </div>
