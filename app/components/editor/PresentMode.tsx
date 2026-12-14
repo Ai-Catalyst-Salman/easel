@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, StickyNote, X } from "lucide-react";
 import type { Page } from "@/lib/schema";
 import { loadDocumentFonts } from "@/lib/fonts";
 import { useEditor } from "@/store/editor";
-import { PageView } from "./PageView";
+import { SlidePlayer } from "./SlidePlayer";
 import { formatClock } from "@/lib/presenter";
 import { useTimerRemaining } from "./TimerWidget";
 
@@ -18,7 +18,8 @@ const IDLE_MS = 2500;
  * two thirds advances, the left third goes back. Hover controls fade after
  * 2.5 s without pointer movement. Batch 4A: with `notes` enabled (editor
  * only, never the client viewer), N toggles a speaker-notes panel; `clock`
- * shows the running countdown timer.
+ * shows the running countdown timer. Batch 4C: slides play their exit
+ * animations, page transition and enter animations (SlidePlayer).
  */
 export function Presentation({
   pages,
@@ -125,7 +126,7 @@ export function Presentation({
     >
       <div style={{ width: size.width * scale, height: size.height * scale }}>
         <div style={{ transform: `scale(${scale})`, transformOrigin: "0 0", width: size.width, height: size.height }}>
-          <PageView page={page} width={size.width} height={size.height} />
+          <SlidePlayer pages={pages} index={Math.min(index, last)} width={size.width} height={size.height} />
         </div>
       </div>
       {notesOpen && (

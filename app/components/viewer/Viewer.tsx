@@ -5,14 +5,16 @@ import { ChevronLeft, ChevronRight, Download, Loader2, Maximize, Minus, Plus } f
 import type { EditorDocument } from "@/lib/schema";
 import { loadDocumentFonts } from "@/lib/fonts";
 import { viewSourceFor, type ViewSource } from "@/lib/viewSource";
-import { PageView, ScaledPage } from "@/components/editor/PageView";
+import { ScaledPage } from "@/components/editor/PageView";
+import { SlidePlayer } from "@/components/editor/SlidePlayer";
 import { Presentation } from "@/components/editor/PresentMode";
 
 /**
  * Client view-only mode (parity spec batch 4 §5.6): no editor chrome, a
  * responsive slide, page switcher, zoom and an optional "Download PDF".
  * The document comes from a ViewSource (local autosave or the Share preview
- * snapshot today; Drive in Batch 5 via /view/[driveFileId]).
+ * snapshot today; Drive in Batch 5 via /view/[driveFileId]). Batch 4C:
+ * page changes play animations and transitions (SlidePlayer).
  */
 
 const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2];
@@ -166,7 +168,7 @@ export default function Viewer({ driveFileId, source }: { driveFileId?: string; 
           <div className="flex min-h-full min-w-full items-center justify-center p-6" style={{ width: zoom === "fit" ? undefined : width * scale + 48 }}>
             <div className="shrink-0 bg-white shadow-lg" style={{ width: width * scale, height: height * scale }} role="img" aria-label={`Page ${index + 1}${page.title ? `: ${page.title}` : ""}`}>
               <div style={{ transform: `scale(${scale})`, transformOrigin: "0 0", width, height }}>
-                <PageView page={page} width={width} height={height} />
+                <SlidePlayer pages={doc.pages} index={Math.min(index, count - 1)} width={width} height={height} />
               </div>
             </div>
           </div>

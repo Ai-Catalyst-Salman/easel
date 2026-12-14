@@ -15,8 +15,10 @@ import { finishCrop } from "./imageActions";
 import { NotesPanel } from "./panels/NotesPanel";
 import { ShadowPanel } from "./panels/ShadowPanel";
 import { ChartPanel } from "./panels/ChartPanel";
+import { AnimatePanel } from "./panels/AnimatePanel";
+import { TransitionsPanel } from "./panels/TransitionsPanel";
 
-const SIDE_TITLES = { effects: "Effects", font: "Font", image: "Edit image", crop: "Crop", notes: "Notes", shadow: "Shadows", chart: "Chart" } as const;
+const SIDE_TITLES = { effects: "Effects", font: "Font", image: "Edit image", crop: "Crop", notes: "Notes", shadow: "Shadows", chart: "Chart", animate: "Animate", transition: "Transitions" } as const;
 
 const TABS: { id: RailTab; label: string; Icon: React.ComponentType<{ size?: number }> }[] = [
   { id: "ai", label: "AI", Icon: Sparkles },
@@ -60,7 +62,8 @@ export function LeftRail() {
   // Remount the chart panel per chart so a new chart opens on its Data tab.
   const selectedChartKey = useEditor((s) => (s.sidePanel === "chart" ? (s.selectedIds[0] ?? "none") : "none"));
   const active = TABS.find((t) => t.id === railTab)!;
-  const title = sidePanel ? SIDE_TITLES[sidePanel] : active.label;
+  const hasSelection = useEditor((s) => s.selectedIds.length > 0);
+  const title = sidePanel === "animate" && !hasSelection ? "Page Animations" : sidePanel ? SIDE_TITLES[sidePanel] : active.label;
   const wide = !sidePanel && railTab === "brand";
   const mid = !sidePanel && railTab === "templates";
 
@@ -105,7 +108,7 @@ export function LeftRail() {
           id="rail-panel"
           role={sidePanel ? "region" : "tabpanel"}
           aria-label={title}
-          className={cx("relative flex flex-col transition-[width]", wide ? "w-[560px]" : mid || sidePanel === "image" || sidePanel === "crop" || sidePanel === "chart" ? "w-[340px]" : "w-[300px]")}
+          className={cx("relative flex flex-col transition-[width]", wide ? "w-[560px]" : mid || sidePanel === "image" || sidePanel === "crop" || sidePanel === "chart" || sidePanel === "animate" || sidePanel === "transition" ? "w-[340px]" : "w-[300px]")}
         >
           <div className="flex h-12 shrink-0 items-center gap-2 px-4">
             {sidePanel && (
@@ -135,6 +138,10 @@ export function LeftRail() {
               <ShadowPanel showHeader />
             ) : sidePanel === "chart" ? (
               <ChartPanel key={selectedChartKey} />
+            ) : sidePanel === "animate" ? (
+              <AnimatePanel />
+            ) : sidePanel === "transition" ? (
+              <TransitionsPanel />
             ) : (
               <PanelBody tab={railTab} />
             )}

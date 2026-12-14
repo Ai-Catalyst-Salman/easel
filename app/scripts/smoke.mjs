@@ -1,4 +1,4 @@
-// Browser smoke test for Milestone 1 + Batch 2 (left-rail creative tools) + Batch 3 (images, frames, templates) + Batch 4 (export, present, view-only) + 4A (pro canvas) + 4B (tables, grids, charts). Usage: node scripts/smoke.mjs [baseUrl]
+// Browser smoke test for Milestone 1 + Batch 2 (left-rail creative tools) + Batch 3 (images, frames, templates) + Batch 4 (export, present, view-only) + 4A (pro canvas) + 4B (tables, grids, charts) + 4C (animations, transitions). Usage: node scripts/smoke.mjs [baseUrl]
 // Uses the locally installed Google Chrome (channel "chrome") with a throwaway profile.
 import { chromium } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -1239,6 +1239,226 @@ await v9.getByText(/^Page 1 \/ \d+$/).waitFor();
 check("G9 view-only renders all 6 charts", (await v9.locator("[data-chart]").count()) === 6);
 await vctx9.close();
 await page.screenshot({ path: join(OUT, "batch4b2-editor.png") });
+
+// ================= Batch 4C: element animations, page animations, transitions =================
+page.once("dialog", (d) => d.accept().catch(() => {}));
+await page.getByRole("menuitem", { name: "File" }).click();
+await page.getByRole("menuitem", { name: /^New presentation/ }).click();
+await page.getByRole("button", { name: "Fit to screen" }).click();
+await settle();
+await openTab("Text");
+await page.getByRole("button", { name: "Add a heading" }).click();
+await page.keyboard.press("Escape");
+await openTab("Elements");
+await page.getByRole("button", { name: "Add Square graphic to the canvas" }).first().click();
+await page.keyboard.press("Escape");
+const h_heading = els().nth(0);
+const h_selToolbar = () => page.getByRole("toolbar", { name: "Selection toolbar" });
+const h_stageAnims = (loc) => loc.evaluate((n) => n.getAnimations().filter((a) => a.playState === "running" || a.playState === "pending").length);
+
+// H1. Toolbar Animate opens the Animate panel (Page | Text tabs, Text + General tiles)
+await h_heading.click({ position: { x: 8, y: 8 } });
+await h_selToolbar().getByRole("button", { name: /^Animate/ }).click();
+const h_anim = page.getByRole("region", { name: "Animate", exact: true });
+await h_anim.waitFor();
+await page.waitForTimeout(400); // drawer width transition
+const h_animBox = await h_anim.boundingBox();
+check(
+  "H1 Animate panel: Page | Text tabs, Text tiles, 10 General tiles, 340 px",
+  (await h_anim.getByRole("tab", { name: "Page" }).count()) === 1 &&
+    (await h_anim.getByRole("tab", { name: "Text" }).getAttribute("aria-selected")) === "true" &&
+    (await h_anim.getByRole("region", { name: "Text animations" }).getByRole("switch").count()) === 2 &&
+    (await h_anim.getByRole("region", { name: "General animations" }).getByRole("switch").count()) === 10 &&
+    Math.abs(h_animBox.width - 340) <= 2,
+  `w=${Math.round(h_animBox.width)}`,
+);
+
+// H2. Hover preview animates the element on canvas without a document edit
+const h_before2 = JSON.stringify((await savedDoc()).pages);
+await h_anim.getByRole("switch", { name: "Pop" }).hover();
+await page.waitForTimeout(120);
+const h_running2 = await h_stageAnims(h_heading);
+await h_anim.getByRole("button", { name: "Play page" }).hover();
+await page.waitForTimeout(120);
+const h_left2 = await h_stageAnims(h_heading);
+const h_after2 = JSON.stringify((await savedDoc()).pages);
+check("H2 hovering a tile previews it on canvas; leaving restores; no edit", h_running2 > 0 && h_left2 === 0 && h_after2 === h_before2, `running=${h_running2} left=${h_left2} edit=${h_after2 !== h_before2}`);
+
+// H3. Apply Rise (one undo step) -> options inset
+await h_anim.getByRole("switch", { name: "Rise" }).click();
+let h_d3 = await savedDoc();
+const h_opts = h_anim.getByRole("group", { name: "Rise options" });
+check(
+  "H3 Rise applied with options inset (Animate, Speed, Direction, Delay, Order, Reverse exit)",
+  h_d3.pages[0].elements[0].animation?.kind === "rise" &&
+    (await h_anim.getByRole("switch", { name: "Rise" }).getAttribute("aria-checked")) === "true" &&
+    (await h_opts.getByRole("group", { name: "Animate" }).getByRole("button").count()) === 3 &&
+    (await h_opts.getByRole("slider", { name: "Speed (seconds)" }).count()) === 1 &&
+    (await h_opts.getByRole("group", { name: "Direction" }).getByRole("button").count()) === 2 &&
+    (await h_opts.getByRole("slider", { name: "Delay (seconds)" }).count()) === 1 &&
+    (await h_opts.getByRole("spinbutton", { name: "Order" }).count()) === 1 &&
+    (await h_opts.getByRole("switch", { name: "Reverse exit animation" }).count()) === 1,
+);
+await page.evaluate(() => document.activeElement?.blur());
+await page.keyboard.press("Control+z");
+h_d3 = await savedDoc();
+const h_undone3 = !h_d3.pages[0].elements[0].animation;
+await page.keyboard.press("Control+y");
+h_d3 = await savedDoc();
+check("H3 apply is one undo step (undo removes, redo restores)", h_undone3 && h_d3.pages[0].elements[0].animation?.kind === "rise");
+
+// H4. Speed preset, direction, trigger; toolbar name; remove
+await h_opts.getByRole("button", { name: "Fast" }).click();
+await h_opts.getByRole("button", { name: "Down" }).click();
+await h_opts.getByRole("button", { name: "On enter" }).click();
+let h_a4 = (await savedDoc()).pages[0].elements[0].animation;
+check("H4 Fast / Down / On enter saved", h_a4.speed === 0.45 && h_a4.direction === "down" && h_a4.trigger === "enter", JSON.stringify(h_a4));
+check("H4 toolbar button reports the animation", (await h_selToolbar().getByRole("button", { name: "Animate (animation applied)" }).count()) === 1);
+await h_anim.getByRole("button", { name: "Remove animation" }).click();
+h_a4 = (await savedDoc()).pages[0].elements[0].animation;
+check("H4 Remove animation clears it", h_a4 === undefined && (await h_anim.getByRole("button", { name: "Remove animation" }).isDisabled()));
+
+// H5. Page Animations: preset animates every element; Apply to all pages
+await page.getByRole("button", { name: "Add page" }).click();
+await openTab("Elements");
+await page.getByRole("button", { name: "Add Square graphic to the canvas" }).first().click();
+await page.getByRole("button", { name: /^Page 1/ }).click();
+await settle();
+await page.keyboard.press("Escape");
+await page.getByRole("toolbar", { name: "Selection toolbar" }).getByRole("button", { name: /^Animate/ }).click();
+const h_pageAnim = page.getByRole("region", { name: "Page Animations", exact: true });
+await h_pageAnim.waitFor();
+check("H5 no selection shows Page Animations with 6 featured presets", (await h_pageAnim.getByRole("region", { name: "Featured page animations" }).getByRole("switch").count()) === 6 && (await h_pageAnim.getByRole("tab").count()) === 0);
+await h_pageAnim.getByRole("switch", { name: "Simple" }).click();
+let h_d5 = await savedDoc();
+check(
+  "H5 Simple animates every element on the page (text rise, shape fade, staggered order)",
+  h_d5.pages[0].animation?.style === "simple" && h_d5.pages[0].elements[0].animation?.kind === "rise" && h_d5.pages[0].elements[1].animation?.kind === "fade" && h_d5.pages[0].elements[1].animation?.order === 1 && !h_d5.pages[1].animation,
+);
+await h_pageAnim.getByRole("button", { name: "Apply to all pages" }).click();
+h_d5 = await savedDoc();
+check("H5 Apply to all pages", h_d5.pages[1].animation?.style === "simple" && h_d5.pages[1].elements[0].animation?.kind === "fade");
+await page.evaluate(() => document.activeElement?.blur());
+await page.keyboard.press("Control+z");
+h_d5 = await savedDoc();
+check("H5 Apply to all pages is one undo step", !h_d5.pages[1].animation && h_d5.pages[0].animation?.style === "simple");
+await page.keyboard.press("Control+y");
+
+// H6. Play page runs the enter animations on the stage
+await h_pageAnim.getByRole("button", { name: "Play page" }).click();
+await page.waitForTimeout(60);
+const h_playing6 = await page.locator("main [data-element-id]").evaluateAll((ns) => ns.reduce((n, el) => n + el.getAnimations().length, 0));
+await page.waitForTimeout(1600);
+const h_after6 = await page.locator("main [data-element-id]").evaluateAll((ns) => ns.reduce((n, el) => n + el.getAnimations().length, 0));
+check("H6 Play page animates the stage elements and finishes clean", h_playing6 >= 2 && h_after6 === 0, `${h_playing6} -> ${h_after6}`);
+
+// H7. Transition h_marker -> Transitions panel -> Slide with duration + direction
+const h_marker = page.getByRole("button", { name: "Add transition after page 1" });
+check("H7 marker between thumbnails (none after the last page)", (await h_marker.count()) === 1 && (await page.getByRole("button", { name: /transition after page 2/ }).count()) === 0);
+await h_marker.click();
+const h_trans = page.getByRole("region", { name: "Transitions", exact: true });
+await h_trans.waitFor();
+const h_tiles7 = await h_trans.getByRole("group", { name: "Transitions" }).getByRole("button").allInnerTexts();
+check("H7 8 transition tiles", h_tiles7.map((t) => t.trim()).join("|") === "None|Dissolve|Slide|Circle Wipe|Colour Wipe|Line Wipe|Flow|Stack", h_tiles7.join("|"));
+await h_trans.getByRole("button", { name: "Slide", exact: true }).click();
+const h_sopts = h_trans.getByRole("group", { name: "Slide options" });
+const h_slider7 = h_sopts.getByRole("slider", { name: "Duration (seconds)" });
+check("H7 Duration slider 0.2-1.5 and Direction", (await h_slider7.getAttribute("min")) === "0.2" && (await h_slider7.getAttribute("max")) === "1.5" && (await h_sopts.getByRole("group", { name: "Direction" }).getByRole("button").count()) === 4);
+await h_sopts.getByRole("spinbutton", { name: "Duration (seconds)" }).fill("0.8");
+await h_sopts.getByRole("button", { name: "Left" }).click();
+let h_d7 = await savedDoc();
+check("H7 Slide saved on page 1", h_d7.pages[0].transition?.kind === "slide" && h_d7.pages[0].transition?.duration === 0.8 && !h_d7.pages[1].transition, JSON.stringify(h_d7.pages[0].transition));
+check("H7 marker now reads Change transition", (await page.getByRole("button", { name: "Change transition after page 1" }).count()) === 1);
+await h_trans.getByRole("button", { name: "Apply between all pages" }).click();
+h_d7 = await savedDoc();
+check("H7 Apply between all pages leaves the last page without one", h_d7.pages[0].transition?.kind === "slide" && !h_d7.pages[1].transition);
+
+// H8. Present: enter animations on open, then exits -> transition layers -> enters on the next slide
+await page.getByRole("button", { name: /^Page 1/ }).click();
+await page.getByRole("menuitem", { name: "Present", exact: true }).click();
+const h_pres8 = page.getByRole("dialog", { name: "Presentation" });
+await h_pres8.waitFor();
+const h_openAnims = await h_pres8.evaluate((n) => n.getAnimations({ subtree: true }).length);
+await page.waitForTimeout(1500);
+await page.keyboard.press("ArrowRight");
+const h_layered = await page
+  .waitForFunction(() => document.querySelectorAll('[role="dialog"] [data-slide-layer]').length === 2, null, { timeout: 4000 })
+  .then(() => true)
+  .catch(() => false);
+await page.waitForFunction(() => document.querySelector('[role="dialog"] [data-slide-player]')?.getAttribute("data-slide-mode") === "idle", null, { timeout: 5000 }).catch(() => {});
+await page.waitForTimeout(1500);
+const h_rest8 = await h_pres8.evaluate((n) => ({
+  layers: n.querySelectorAll("[data-slide-layer]").length,
+  running: n.getAnimations({ subtree: true }).length,
+  opacity: [...n.querySelectorAll("[data-anim-id]")].map((e) => getComputedStyle(e).opacity),
+}));
+check("H8 Present plays enter animations on open", h_openAnims >= 2, `${h_openAnims}`);
+check("H8 next slide: transition layers both pages", h_layered);
+check("H8 then settles: one layer, no running animations, elements at rest", h_rest8.layers === 1 && h_rest8.running === 0 && h_rest8.opacity.every((o) => o === "1"), JSON.stringify(h_rest8));
+check("H8 counter shows slide 2", (await h_pres8.getByLabel("Slide counter").innerText()).trim() === "2 / 2");
+await page.keyboard.press("Escape");
+
+// H9. /view plays the transition when paging; reduced motion swaps instantly
+await page.getByRole("menuitem", { name: "Share" }).click();
+await shareDialog().getByRole("button", { name: "Copy view-only link" }).click();
+const h_vurl = await page.evaluate(() => navigator.clipboard.readText());
+await page.keyboard.press("Escape");
+const h_snap10 = await page.evaluate(() => localStorage.getItem("easel:preview:v1"));
+for (const reduced of [false, true]) {
+  const vc = await browser.newContext({ viewport: { width: 1400, height: 1000 }, reducedMotion: reduced ? "reduce" : "no-preference" });
+  const v = await vc.newPage();
+  await v.goto(BASE + "/view");
+  await v.evaluate((s) => localStorage.setItem("easel:preview:v1", s), h_snap10);
+  await v.goto(h_vurl.replace(/^https?:\/\/[^/]+/, BASE));
+  await v.getByText(/^Page 1 \/ \d+$/).waitFor();
+  const onLoad = await v.evaluate(() => document.getAnimations().length);
+  await v.waitForTimeout(1500);
+  await v.getByRole("button", { name: "Next page" }).click();
+  const two = await v
+    .waitForFunction(() => document.querySelectorAll("[data-slide-layer]").length === 2, null, { timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  await v.getByText(/^Page 2 \/ \d+$/).waitFor();
+  if (!reduced) check("H9 /view: enter animations on load, transition layers on Next", onLoad >= 2 && two, `anims=${onLoad}`);
+  else check("H9 /view with reduced motion: no animations, no transition", onLoad === 0 && !two, `anims=${onLoad}`);
+  await vc.close();
+}
+
+// H10. Static exports render the resting state (PNG pixels) and PPTX still builds
+await page.getByRole("button", { name: /^Page 1/ }).click();
+await openDownload("PNG");
+await dlDialog().getByRole("slider", { name: "Size" }).fill("1");
+await dlDialog().getByRole("button", { name: "Select pages" }).click();
+await dlDialog().getByRole("checkbox", { name: /^All pages/ }).uncheck();
+await dlDialog().getByRole("checkbox", { name: "Page 1", exact: true }).check();
+await dlDialog().getByRole("button", { name: "Done" }).click();
+const h_png10 = await runDownload();
+const h_d10 = await savedDoc();
+const h_sq = h_d10.pages[0].elements[1];
+const h_px10 = await page.evaluate(
+  async ([b64, r]) => {
+    const i = new Image();
+    i.src = `data:image/png;base64,${b64}`;
+    await i.decode();
+    const c = document.createElement("canvas");
+    c.width = i.width;
+    c.height = i.height;
+    const x = c.getContext("2d");
+    x.drawImage(i, 0, 0);
+    const at = (px, py) => [...x.getImageData(Math.round(px), Math.round(py), 1, 1).data];
+    return { centre: at(r.x + r.width / 2, r.y + r.height / 2), w: i.width };
+  },
+  [Buffer.from(h_png10.bytes).toString("base64"), { x: h_sq.x, y: h_sq.y, width: h_sq.width, height: h_sq.height }],
+);
+const h_fillHex = h_sq.fill.replace("#", "");
+const h_want = [0, 2, 4].map((k) => parseInt(h_fillHex.slice(k, k + 2), 16));
+check("H10 PNG shows the animated square at rest (full opacity, final position)", h_px10.centre.slice(0, 3).every((v, k) => Math.abs(v - h_want[k]) <= 6) && h_px10.centre[3] === 255, `${h_px10.centre} vs ${h_want}`);
+await openDownload("PPTX");
+const h_ppt10 = await runDownload();
+const h_sx10 = await (await JSZip.loadAsync(h_ppt10.bytes)).file("ppt/slides/slide1.xml").async("string");
+check("H10 PPTX exports the animated slide's shapes", (h_sx10.match(/<p:sp>/g) ?? []).length >= 2 && !/p:timing/.test(h_sx10));
+await page.keyboard.press("Escape");
+await page.screenshot({ path: join(OUT, "batch4c-editor.png") });
 
 check("no console/page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();

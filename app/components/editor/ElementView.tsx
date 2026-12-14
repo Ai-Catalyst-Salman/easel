@@ -19,12 +19,15 @@ interface Props {
   el: EditorElement;
   interactive: boolean;
   editing?: boolean;
+  /** Batch 4C: tag the wrapper so the slide player can find it (Present, /view). */
+  animTarget?: boolean;
 }
 
-export const ElementView = memo(function ElementView({ el, interactive, editing = false }: Props) {
+export const ElementView = memo(function ElementView({ el, interactive, editing = false, animTarget = false }: Props) {
   return (
     <div
       data-element-id={interactive ? el.id : undefined}
+      data-anim-id={animTarget ? el.id : undefined}
       className="absolute"
       style={{
         left: el.x,

@@ -6,9 +6,9 @@ import * as z from "zod";
  * degrees about the element centre. Array order of `elements` is z-order
  * (index 0 is the bottom layer).
  *
- * Batch 2, 3 and 4A added fields and element types without bumping the
- * version: every new field is optional with a default, so documents written
- * by M1 still parse and gain the defaults on load.
+ * Batch 2, 3, 4A, 4B and 4C added fields and element types without bumping
+ * the version: every new field is optional or has a default, so documents
+ * written by M1 still parse and gain the defaults on load.
  */
 
 export const SCHEMA_VERSION = 1 as const;
@@ -35,6 +35,31 @@ export const ElementShadowSchema = z.object({
 });
 export const NO_SHADOW = { kind: "none", size: 50, blur: 20, angle: 62, distance: 50, intensity: 50, color: "#000000" } as const;
 
+/**
+ * Element animation (batch 4C parity §1). Optional on every element: missing
+ * means "not animated", so pre-4C documents parse unchanged. Played only by
+ * the slide player (Present, /view, Play page); static renders and exports
+ * never read it and always show the resting state.
+ */
+export const AnimationKind = z.enum(["none", "rise", "pan", "fade", "pop", "wipe", "blur", "breathe", "baseline", "drift", "tumble", "typewriter", "ascend"]);
+export const AnimationTrigger = z.enum(["both", "enter", "exit"]);
+export const MotionDirection = z.enum(["up", "down", "left", "right"]);
+export const ANIMATION_SPEED_MIN = 0.25;
+export const ANIMATION_SPEED_MAX = 2.5;
+export const ElementAnimationSchema = z.object({
+  kind: AnimationKind.default("none"),
+  trigger: AnimationTrigger.default("both"),
+  /** Seconds for one element's entrance (or exit). */
+  speed: z.number().min(ANIMATION_SPEED_MIN).max(ANIMATION_SPEED_MAX).default(0.8),
+  direction: MotionDirection.default("up"),
+  /** Extra seconds before this element starts. */
+  delay: z.number().min(0).max(5).default(0),
+  /** Play order on the page (ascending; ties use layer order). */
+  order: z.number().int().min(0).max(99).default(0),
+  /** Exit keeps moving the same way instead of retracing the entrance. */
+  reverseExit: z.boolean().default(false),
+});
+
 const BaseElement = z.object({
   id,
   name: z.string().optional(),
@@ -47,6 +72,8 @@ const BaseElement = z.object({
   locked: z.boolean().default(false),
   lockAspect: z.boolean().default(false),
   shadow: ElementShadowSchema.default({ ...NO_SHADOW }),
+  // Batch 4C (optional)
+  animation: ElementAnimationSchema.optional(),
 });
 
 // ---------------------------------------------------------------- text
@@ -459,6 +486,27 @@ export const CommentThreadSchema = z.object({
   replies: z.array(CommentReplySchema).default([]),
 });
 
+/** Page animation styles (batch 4C §2): featured presets, or one general kind for every element. */
+export const PAGE_ANIMATION_PRESETS = ["simple", "sleek", "fun", "party", "corporate", "chill"] as const;
+export const PageAnimationStyle = z.enum([...PAGE_ANIMATION_PRESETS, "rise", "pan", "fade", "pop", "wipe", "blur", "breathe", "baseline", "drift", "tumble"]);
+export const PageAnimationSchema = z.object({
+  style: PageAnimationStyle,
+  trigger: AnimationTrigger.default("both"),
+});
+
+/** Transition played when leaving this page for the next one (batch 4C §3). */
+export const TransitionKind = z.enum(["none", "dissolve", "slide", "circle-wipe", "color-wipe", "line-wipe", "flow", "stack"]);
+export const TRANSITION_MIN = 0.2;
+export const TRANSITION_MAX = 1.5;
+export const PageTransitionSchema = z.object({
+  kind: TransitionKind.default("none"),
+  /** Seconds. */
+  duration: z.number().min(TRANSITION_MIN).max(TRANSITION_MAX).default(0.5),
+  direction: MotionDirection.default("left"),
+  /** Colour Wipe band. */
+  color: color.default("#7c3aed"),
+});
+
 export const PageSchema = z.object({
   id,
   title: z.string().default(""),
@@ -468,6 +516,9 @@ export const PageSchema = z.object({
   // Batch 4A (defaulted)
   guides: z.array(RulerGuideSchema).max(500).default([]),
   comments: z.array(CommentThreadSchema).max(2000).default([]),
+  // Batch 4C (optional: missing = none)
+  animation: PageAnimationSchema.optional(),
+  transition: PageTransitionSchema.optional(),
 });
 
 export const DocumentSchema = z.object({
@@ -513,6 +564,14 @@ export type RulerGuide = z.infer<typeof RulerGuideSchema>;
 export type CommentThread = z.infer<typeof CommentThreadSchema>;
 export type CommentReply = z.infer<typeof CommentReplySchema>;
 export type ElementType = EditorElement["type"];
+export type ElementAnimation = z.infer<typeof ElementAnimationSchema>;
+export type AnimationKindName = z.infer<typeof AnimationKind>;
+export type AnimationTriggerName = z.infer<typeof AnimationTrigger>;
+export type MotionDirectionName = z.infer<typeof MotionDirection>;
+export type PageAnimation = z.infer<typeof PageAnimationSchema>;
+export type PageAnimationStyleName = z.infer<typeof PageAnimationStyle>;
+export type PageTransition = z.infer<typeof PageTransitionSchema>;
+export type TransitionKindName = z.infer<typeof TransitionKind>;
 export type Page = z.infer<typeof PageSchema>;
 export type EditorDocument = z.infer<typeof DocumentSchema>;
 

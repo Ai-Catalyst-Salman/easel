@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Copy, Plus, Trash2 } from "lucide-react";
 import { useEditor } from "@/store/editor";
 import { ScaledPage } from "./PageView";
 import { cx } from "./ui";
@@ -9,10 +9,36 @@ import { cx } from "./ui";
 const THUMB_H = 72;
 const PAGE_DND = "application/x-easel-page";
 
+/**
+ * Batch 4C (parity §3): marker centred in the gap after a page thumbnail.
+ * Shown on strip hover / focus, and always once a transition is set.
+ */
+function TransitionMarker({ pageId, n, set, open }: { pageId: string; n: number; set: boolean; open: boolean }) {
+  const label = `${set ? "Change" : "Add"} transition after page ${n}`;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={set ? "Change transition" : "Add transition"}
+      aria-pressed={open}
+      draggable={false}
+      onClick={() => useEditor.getState().openTransitions(pageId)}
+      className={cx(
+        "absolute top-1/2 z-10 flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border shadow-sm transition-opacity",
+        set || open ? "border-violet-600 bg-violet-600 text-white opacity-100" : "border-neutral-300 bg-white text-neutral-600 opacity-0 hover:text-violet-700 focus:opacity-100 group-hover/strip:opacity-100",
+      )}
+      style={{ right: -17 }}
+    >
+      <ArrowRightLeft size={11} />
+    </button>
+  );
+}
+
 export function PageStrip() {
   const pages = useEditor((s) => s.doc.pages);
   const size = useEditor((s) => s.doc.size);
   const activePageId = useEditor((s) => s.activePageId);
+  const editingTransition = useEditor((s) => (s.sidePanel === "transition" ? s.transitionPageId : null));
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const thumbW = Math.round((THUMB_H * size.width) / size.height);
 
@@ -20,7 +46,7 @@ export function PageStrip() {
     <nav aria-label="Page" className="shrink-0 border-t border-neutral-200 bg-white">
       <h2 className="sr-only">Page Thumbnails</h2>
       <div className="flex items-center gap-3 overflow-x-auto px-4 py-2">
-        <ol aria-label="Pages" className="flex items-center gap-3">
+        <ol aria-label="Pages" className="group/strip flex items-center gap-3">
           {pages.map((p, i) => (
             <li
               key={p.id}
@@ -71,6 +97,7 @@ export function PageStrip() {
                   </button>
                 )}
               </div>
+              {i < pages.length - 1 && <TransitionMarker pageId={p.id} n={i + 1} set={!!p.transition && p.transition.kind !== "none"} open={editingTransition === p.id} />}
             </li>
           ))}
         </ol>

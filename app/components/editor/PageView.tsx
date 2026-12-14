@@ -10,6 +10,8 @@ interface Props {
   height: number;
   interactive?: boolean;
   editingId?: string | null;
+  /** Batch 4C: tag element wrappers for the slide player. Never set for exports. */
+  animTargets?: boolean;
 }
 
 /**
@@ -17,7 +19,7 @@ interface Props {
  * The same component is reused for the stage, thumbnails, present mode and
  * (Milestone 3) server-side export.
  */
-export const PageView = memo(function PageView({ page, width, height, interactive = false, editingId = null }: Props) {
+export const PageView = memo(function PageView({ page, width, height, interactive = false, editingId = null, animTargets = false }: Props) {
   return (
     <div
       data-page-id={page.id}
@@ -25,7 +27,7 @@ export const PageView = memo(function PageView({ page, width, height, interactiv
       style={{ width, height, background: page.background }}
     >
       {page.elements.map((el) => (
-        <ElementView key={el.id} el={el} interactive={interactive} editing={editingId === el.id} />
+        <ElementView key={el.id} el={el} interactive={interactive} editing={editingId === el.id} animTarget={animTargets} />
       ))}
     </div>
   );

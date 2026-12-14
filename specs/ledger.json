@@ -133,6 +133,22 @@
       "spec": "specs/parity/batch4b-tables-grids-charts.md §6",
       "basis": "Clean-room build from the 4B-2 brief and the 4B chart observations (batch4b_tables_grids_charts); no new captures of the reference app.",
       "contact_sheet": "all 24 library entries screenshotted on the production build and reviewed for clipping and legibility (horizontal-bar labels, scatter/bubble domains and funnel stages fixed after review)"
+    },
+    "batch4c_animations_transitions": {
+      "spec": "specs/parity/batch4c-animations-transitions.md",
+      "targets": "ev_168a86bc5ef4999c5d716f987cf5e4c54decbbc7fd1c7785343edcd339da72ff",
+      "S1_element_animate_panel": [
+        "ev_6519b8d274bd8d9ce017b5bb28727de6399e8e7efed5058a132e8087ad8f2046",
+        "ev_734969502c2d6011329e24c86f3f8cc2b9e3ca21d87dc9138e8a8f90da238b08"
+      ],
+      "S2_page_animations_panel": [
+        "ev_99af608d46506203ae6c4e41e54d04a14f0cfa9dbdf1344b661f64648abbf30f",
+        "ev_1879585053290573d2bfb422e367b4d58ff7d35b536c22332bea6a5f05318ddb"
+      ],
+      "S3_transitions_panel": [
+        "ev_a74716bbd95fc337c1eb18f667db59982a383298f2238708b70deaf9f2f33971",
+        "ev_b58ca22322c7cb962b5a1f90159cc5328a4ecc202da01314d66f004a83a97770"
+      ]
     }
   },
   "status_values": [
@@ -1500,6 +1516,114 @@
         "PNG pixels and PPTX picture with data-summary alt text per chart (smoke G8)"
       ],
       "status": "done"
+    },
+    {
+      "id": "schema.batch4c",
+      "family": "model",
+      "title": "Schema: optional element animation, page animation and page transition (schemaVersion 1)",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4c-animations-transitions.md §1-3",
+      "acceptance": [
+        "element.animation {kind, trigger, speed 0.25-2.5, direction, delay 0-5, order, reverseExit} optional with inner defaults",
+        "page.animation {style, trigger} and page.transition {kind, duration 0.2-1.5, direction, color} optional",
+        "pre-4C documents parse unchanged; JSON round trip keeps them",
+        "specs/document.schema.json regenerated"
+      ],
+      "deps": [
+        "model.document"
+      ],
+      "status": "done",
+      "batch": "B4C"
+    },
+    {
+      "id": "anim.element_panel",
+      "family": "animation",
+      "title": "Toolbar Animate button + Animate panel (Page | element tabs, Text and General tiles, options inset, Remove animation)",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4c-animations-transitions.md §1",
+      "acceptance": [
+        "Animate on every element toolbar and the page toolbar; name reports 'animation applied'",
+        "12 kinds: Typewriter, Ascend (text) + Rise, Pan, Fade, Pop, Wipe, Blur, Breathe, Baseline, Drift, Tumble",
+        "inset below the applied row: Both / On enter / On exit, Slow / Medium / Fast + 0.25-2.5 s slider, Direction, Delay, Order, Reverse exit",
+        "hover previews live on canvas without a document edit",
+        "each edit one undo step (slider drags one gesture, keyboard coalesced)"
+      ],
+      "deps": [
+        "schema.batch4c"
+      ],
+      "status": "done",
+      "batch": "B4C"
+    },
+    {
+      "id": "anim.page_presets",
+      "family": "animation",
+      "title": "Page Animations: Simple, Sleek, Fun, Party, Corporate, Chill + general styles, trigger, Remove all, Apply to all pages",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4c-animations-transitions.md §2",
+      "acceptance": [
+        "a style writes staggered element animations to every element (one step)",
+        "Apply to all pages and Remove all animations are one step each"
+      ],
+      "deps": [
+        "anim.element_panel"
+      ],
+      "status": "done",
+      "batch": "B4C"
+    },
+    {
+      "id": "anim.transitions",
+      "family": "animation",
+      "title": "Page transitions: strip markers + Transitions panel (None, Dissolve, Slide, Circle Wipe, Colour Wipe, Line Wipe, Flow, Stack)",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4c-animations-transitions.md §3",
+      "acceptance": [
+        "marker between thumbnails ('Add / Change transition after page N'), none after the last page",
+        "Duration 0.2-1.5 s, Direction for Slide / Colour Wipe / Line Wipe / Stack, colour for Colour Wipe",
+        "Apply between all pages (one step)"
+      ],
+      "deps": [
+        "schema.batch4c",
+        "pages.strip"
+      ],
+      "status": "done",
+      "batch": "B4C"
+    },
+    {
+      "id": "anim.playback",
+      "family": "animation",
+      "title": "Slide player: exits -> transition -> enter animations in Present and /view; Play page in the editor",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4c-animations-transitions.md §4",
+      "acceptance": [
+        "Web Animations API only (no inline style / stylesheet residue); enter fill backwards, exit fill forwards",
+        "neighbour pages play the gap's transition (reversed going back); jumps play enters only; navigation mid-sequence cancels to rest",
+        "prefers-reduced-motion: no animation",
+        "Play page runs the enter timeline on the stage"
+      ],
+      "deps": [
+        "anim.element_panel",
+        "anim.transitions",
+        "present.mode",
+        "view.client"
+      ],
+      "status": "done",
+      "batch": "B4C"
+    },
+    {
+      "id": "export.batch4c",
+      "family": "export",
+      "title": "Static exports render animated elements in their final resting state",
+      "priority": "P0",
+      "evidence": "specs/parity/batch4c-animations-transitions.md §5",
+      "acceptance": [
+        "PNG / JPG / PDF / PPTX render PageView without the player (smoke H10 PNG pixel check at rest)",
+        "PPTX ignores animation / transition; JSON keeps them"
+      ],
+      "deps": [
+        "anim.playback"
+      ],
+      "status": "done",
+      "batch": "B4C"
     }
   ],
   "unknowns": [
@@ -1643,6 +1767,33 @@
         "charts.label_clipping",
         "charts.schema_backcompat",
         "export.batch4b2"
+      ]
+    },
+    "B4C": {
+      "title": "Batch 4C: Element animations, page animations and page transitions",
+      "completed": "2026-12-14",
+      "spec": "specs/parity/batch4c-animations-transitions.md",
+      "verification": [
+        "npm run typecheck",
+        "npm run lint",
+        "npm test (209 unit tests: 180 earlier + 29 in tests/batch4c.test.ts: schema back-compat and ranges, keyframes end at rest for every kind and direction, timeline order/stagger/delay/trigger, transition direction and reversal, one undo step per action, static helpers leave geometry untouched)",
+        "npm run schema (specs/document.schema.json regenerated; schemaVersion stays 1)",
+        "npm run build",
+        "node scripts/smoke.mjs http://localhost:3101 (234/234: 208 earlier + 26 Batch 4C checks H1-H10, incl. hover preview without edit, undo steps, Present exit -> transition -> enter sequence settling at rest, /view transition and reduced motion, PNG pixel at rest, PPTX)"
+      ],
+      "obligations": [
+        "schema.batch4c",
+        "anim.element_panel",
+        "anim.page_presets",
+        "anim.transitions",
+        "anim.playback",
+        "export.batch4c"
+      ],
+      "not_done": [
+        "Canva-only items not built: Appear on click, Create an Animation (motion paths), Magic Animate, page timing (Edit timing), Add-on effects, Match & Move and Chop transitions, and the other Suggested/General tiles (Shift, Merge, Block, Burst, Bounce, Roll, Skate, Spread, Clarify, Succession, Tectonic, Neon, Scrapbook, Stomp)",
+        "Typewriter reveals left-to-right with stepped clipping per element, not per character / per line",
+        "No video / GIF / MP4 export of animations (export.video); PPTX does not carry animations or transitions",
+        "Not captured: the Speed > Custom control (a 0.25-2.5 s slider stands in), motion curves (all keyframes are original)"
       ]
     }
   }

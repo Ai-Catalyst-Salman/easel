@@ -31,7 +31,8 @@ export type RailTab =
 export type SaveState = "saved" | "saving" | "error";
 
 /** Contextual panels that take over the drawer slot (parity spec §0, batch 3 §2-3). */
-export type SidePanel = "effects" | "font" | "image" | "crop" | "notes" | "shadow" | "chart" | null;
+/** Batch 4C adds "animate" (element / page animations) and "transition" (page transitions). */
+export type SidePanel = "effects" | "font" | "image" | "crop" | "notes" | "shadow" | "chart" | "animate" | "transition" | null;
 
 /** Batch 4B: table cell selection / editing and grid slot selection (UI only). */
 export interface CellSel {
@@ -118,6 +119,10 @@ export interface EditorState {
   gridView: boolean;
   timer: TimerState & { visible: boolean };
   comments: CommentUi | null;
+  /** Batch 4C: which tab of the Animate panel shows while an element is selected. */
+  animateTab: "page" | "element";
+  /** Batch 4C: page whose outgoing transition the Transitions panel edits. */
+  transitionPageId: string | null;
 
   // ---- Document actions ----
   loadDocument: (doc: EditorDocument) => void;
@@ -128,6 +133,8 @@ export interface EditorState {
   resizeDesign: (width: number, height: number, scaleContent: boolean) => void;
   /** Replace one page through a pure mapper as one history step (comments, guides). */
   editPage: (pageId: string, fn: (p: Page) => Page, opts?: { silent?: boolean }) => void;
+  /** Replace every page through a pure mapper as one history step (apply to all pages). */
+  editPages: (fn: (p: Page, index: number, all: Page[]) => Page, opts?: { coalesce?: string }) => void;
   addRulerGuides: (guides: RulerGuide[]) => void;
   moveRulerGuide: (id: string, pos: number) => void;
   removeRulerGuide: (id: string) => void;
@@ -192,6 +199,11 @@ export interface EditorState {
   setCellSel: (sel: CellSel | null) => void;
   setCellEdit: (edit: CellEdit | null) => void;
   setSlotSel: (sel: SlotSel | null) => void;
+  /** Open the Animate panel (element tab when something is selected, else page animations). */
+  openAnimate: () => void;
+  setAnimateTab: (tab: "page" | "element") => void;
+  /** Open the Transitions panel for the gap after this page. */
+  openTransitions: (pageId: string) => void;
 
   // ---- History helpers ----
   beginGesture: () => void;
@@ -260,6 +272,8 @@ export const useEditor = create<EditorState>()(
         cellSel: null,
         cellEdit: null,
         slotSel: null,
+        animateTab: "element",
+        transitionPageId: null,
 
         loadDocument: (doc) => {
           set({ doc, activePageId: doc.pages[0].id, selectedIds: [], editingId: null, styleSource: null, comments: null });
@@ -273,6 +287,11 @@ export const useEditor = create<EditorState>()(
           if (next !== get().doc) set({ doc: touch(next), crop: null, panId: null });
         },
         editPage: (pageId, fn, opts) => mapPage(pageId, fn, opts?.silent),
+        editPages: (fn, opts) => {
+          const run = () => set((s) => ({ doc: touch({ ...s.doc, pages: s.doc.pages.map((p, i, all) => fn(p, i, all)) }) }));
+          if (shouldCoalesce(opts?.coalesce && `pages:${opts.coalesce}`)) withoutHistory(run);
+          else run();
+        },
         addRulerGuides: (guides) => {
           if (!guides.length) return;
           mapPage(activePage().id, (p) => ({ ...p, guides: [...(p.guides ?? []), ...guides] }));
@@ -534,6 +553,11 @@ export const useEditor = create<EditorState>()(
         setCellSel: (cellSel) => set({ cellSel }),
         setCellEdit: (cellEdit) => set(cellEdit ? { cellEdit, selectedIds: [cellEdit.id], editingId: null } : { cellEdit }),
         setSlotSel: (slotSel) => set({ slotSel }),
+        openAnimate: () =>
+          set((s) => ({ sidePanel: "animate", drawerOpen: true, drawing: false, crop: null, animateTab: s.selectedIds.length ? "element" : "page" })),
+        setAnimateTab: (animateTab) => set({ animateTab }),
+        openTransitions: (pageId) =>
+          set({ sidePanel: "transition", transitionPageId: pageId, drawerOpen: true, drawing: false, crop: null }),
 
         beginGesture: () => {
           const t = useEditor.temporal.getState();

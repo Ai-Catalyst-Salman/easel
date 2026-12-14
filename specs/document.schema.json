@@ -163,6 +163,71 @@
                         }
                       }
                     },
+                    "animation": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "rise",
+                            "pan",
+                            "fade",
+                            "pop",
+                            "wipe",
+                            "blur",
+                            "breathe",
+                            "baseline",
+                            "drift",
+                            "tumble",
+                            "typewriter",
+                            "ascend"
+                          ]
+                        },
+                        "trigger": {
+                          "default": "both",
+                          "type": "string",
+                          "enum": [
+                            "both",
+                            "enter",
+                            "exit"
+                          ]
+                        },
+                        "speed": {
+                          "default": 0.8,
+                          "type": "number",
+                          "minimum": 0.25,
+                          "maximum": 2.5
+                        },
+                        "direction": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "delay": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "order": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99
+                        },
+                        "reverseExit": {
+                          "default": false,
+                          "type": "boolean"
+                        }
+                      }
+                    },
                     "type": {
                       "type": "string",
                       "const": "text"
@@ -615,6 +680,71 @@
                         }
                       }
                     },
+                    "animation": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "rise",
+                            "pan",
+                            "fade",
+                            "pop",
+                            "wipe",
+                            "blur",
+                            "breathe",
+                            "baseline",
+                            "drift",
+                            "tumble",
+                            "typewriter",
+                            "ascend"
+                          ]
+                        },
+                        "trigger": {
+                          "default": "both",
+                          "type": "string",
+                          "enum": [
+                            "both",
+                            "enter",
+                            "exit"
+                          ]
+                        },
+                        "speed": {
+                          "default": 0.8,
+                          "type": "number",
+                          "minimum": 0.25,
+                          "maximum": 2.5
+                        },
+                        "direction": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "delay": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "order": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99
+                        },
+                        "reverseExit": {
+                          "default": false,
+                          "type": "boolean"
+                        }
+                      }
+                    },
                     "type": {
                       "type": "string",
                       "const": "shape"
@@ -856,6 +986,71 @@
                           "default": "#000000",
                           "type": "string",
                           "maxLength": 64
+                        }
+                      }
+                    },
+                    "animation": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "rise",
+                            "pan",
+                            "fade",
+                            "pop",
+                            "wipe",
+                            "blur",
+                            "breathe",
+                            "baseline",
+                            "drift",
+                            "tumble",
+                            "typewriter",
+                            "ascend"
+                          ]
+                        },
+                        "trigger": {
+                          "default": "both",
+                          "type": "string",
+                          "enum": [
+                            "both",
+                            "enter",
+                            "exit"
+                          ]
+                        },
+                        "speed": {
+                          "default": 0.8,
+                          "type": "number",
+                          "minimum": 0.25,
+                          "maximum": 2.5
+                        },
+                        "direction": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "delay": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "order": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99
+                        },
+                        "reverseExit": {
+                          "default": false,
+                          "type": "boolean"
                         }
                       }
                     },
@@ -1127,6 +1322,71 @@
                         }
                       }
                     },
+                    "animation": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "rise",
+                            "pan",
+                            "fade",
+                            "pop",
+                            "wipe",
+                            "blur",
+                            "breathe",
+                            "baseline",
+                            "drift",
+                            "tumble",
+                            "typewriter",
+                            "ascend"
+                          ]
+                        },
+                        "trigger": {
+                          "default": "both",
+                          "type": "string",
+                          "enum": [
+                            "both",
+                            "enter",
+                            "exit"
+                          ]
+                        },
+                        "speed": {
+                          "default": 0.8,
+                          "type": "number",
+                          "minimum": 0.25,
+                          "maximum": 2.5
+                        },
+                        "direction": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "delay": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "order": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99
+                        },
+                        "reverseExit": {
+                          "default": false,
+                          "type": "boolean"
+                        }
+                      }
+                    },
                     "type": {
                       "type": "string",
                       "const": "svg"
@@ -1261,6 +1521,71 @@
                           "default": "#000000",
                           "type": "string",
                           "maxLength": 64
+                        }
+                      }
+                    },
+                    "animation": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "rise",
+                            "pan",
+                            "fade",
+                            "pop",
+                            "wipe",
+                            "blur",
+                            "breathe",
+                            "baseline",
+                            "drift",
+                            "tumble",
+                            "typewriter",
+                            "ascend"
+                          ]
+                        },
+                        "trigger": {
+                          "default": "both",
+                          "type": "string",
+                          "enum": [
+                            "both",
+                            "enter",
+                            "exit"
+                          ]
+                        },
+                        "speed": {
+                          "default": 0.8,
+                          "type": "number",
+                          "minimum": 0.25,
+                          "maximum": 2.5
+                        },
+                        "direction": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "delay": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "order": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99
+                        },
+                        "reverseExit": {
+                          "default": false,
+                          "type": "boolean"
                         }
                       }
                     },
@@ -1422,6 +1747,71 @@
                           "default": "#000000",
                           "type": "string",
                           "maxLength": 64
+                        }
+                      }
+                    },
+                    "animation": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "rise",
+                            "pan",
+                            "fade",
+                            "pop",
+                            "wipe",
+                            "blur",
+                            "breathe",
+                            "baseline",
+                            "drift",
+                            "tumble",
+                            "typewriter",
+                            "ascend"
+                          ]
+                        },
+                        "trigger": {
+                          "default": "both",
+                          "type": "string",
+                          "enum": [
+                            "both",
+                            "enter",
+                            "exit"
+                          ]
+                        },
+                        "speed": {
+                          "default": 0.8,
+                          "type": "number",
+                          "minimum": 0.25,
+                          "maximum": 2.5
+                        },
+                        "direction": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "delay": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "order": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99
+                        },
+                        "reverseExit": {
+                          "default": false,
+                          "type": "boolean"
                         }
                       }
                     },
@@ -1671,6 +2061,71 @@
                           "default": "#000000",
                           "type": "string",
                           "maxLength": 64
+                        }
+                      }
+                    },
+                    "animation": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "rise",
+                            "pan",
+                            "fade",
+                            "pop",
+                            "wipe",
+                            "blur",
+                            "breathe",
+                            "baseline",
+                            "drift",
+                            "tumble",
+                            "typewriter",
+                            "ascend"
+                          ]
+                        },
+                        "trigger": {
+                          "default": "both",
+                          "type": "string",
+                          "enum": [
+                            "both",
+                            "enter",
+                            "exit"
+                          ]
+                        },
+                        "speed": {
+                          "default": 0.8,
+                          "type": "number",
+                          "minimum": 0.25,
+                          "maximum": 2.5
+                        },
+                        "direction": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "delay": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "order": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99
+                        },
+                        "reverseExit": {
+                          "default": false,
+                          "type": "boolean"
                         }
                       }
                     },
@@ -2158,6 +2613,71 @@
                         }
                       }
                     },
+                    "animation": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "rise",
+                            "pan",
+                            "fade",
+                            "pop",
+                            "wipe",
+                            "blur",
+                            "breathe",
+                            "baseline",
+                            "drift",
+                            "tumble",
+                            "typewriter",
+                            "ascend"
+                          ]
+                        },
+                        "trigger": {
+                          "default": "both",
+                          "type": "string",
+                          "enum": [
+                            "both",
+                            "enter",
+                            "exit"
+                          ]
+                        },
+                        "speed": {
+                          "default": 0.8,
+                          "type": "number",
+                          "minimum": 0.25,
+                          "maximum": 2.5
+                        },
+                        "direction": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "delay": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "order": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99
+                        },
+                        "reverseExit": {
+                          "default": false,
+                          "type": "boolean"
+                        }
+                      }
+                    },
                     "type": {
                       "type": "string",
                       "const": "grid"
@@ -2451,6 +2971,71 @@
                           "default": "#000000",
                           "type": "string",
                           "maxLength": 64
+                        }
+                      }
+                    },
+                    "animation": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "default": "none",
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "rise",
+                            "pan",
+                            "fade",
+                            "pop",
+                            "wipe",
+                            "blur",
+                            "breathe",
+                            "baseline",
+                            "drift",
+                            "tumble",
+                            "typewriter",
+                            "ascend"
+                          ]
+                        },
+                        "trigger": {
+                          "default": "both",
+                          "type": "string",
+                          "enum": [
+                            "both",
+                            "enter",
+                            "exit"
+                          ]
+                        },
+                        "speed": {
+                          "default": 0.8,
+                          "type": "number",
+                          "minimum": 0.25,
+                          "maximum": 2.5
+                        },
+                        "direction": {
+                          "default": "up",
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "delay": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "order": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 99
+                        },
+                        "reverseExit": {
+                          "default": false,
+                          "type": "boolean"
                         }
                       }
                     },
@@ -2774,6 +3359,84 @@
                 "body",
                 "createdAt"
               ]
+            }
+          },
+          "animation": {
+            "type": "object",
+            "properties": {
+              "style": {
+                "type": "string",
+                "enum": [
+                  "simple",
+                  "sleek",
+                  "fun",
+                  "party",
+                  "corporate",
+                  "chill",
+                  "rise",
+                  "pan",
+                  "fade",
+                  "pop",
+                  "wipe",
+                  "blur",
+                  "breathe",
+                  "baseline",
+                  "drift",
+                  "tumble"
+                ]
+              },
+              "trigger": {
+                "default": "both",
+                "type": "string",
+                "enum": [
+                  "both",
+                  "enter",
+                  "exit"
+                ]
+              }
+            },
+            "required": [
+              "style"
+            ]
+          },
+          "transition": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "default": "none",
+                "type": "string",
+                "enum": [
+                  "none",
+                  "dissolve",
+                  "slide",
+                  "circle-wipe",
+                  "color-wipe",
+                  "line-wipe",
+                  "flow",
+                  "stack"
+                ]
+              },
+              "duration": {
+                "default": 0.5,
+                "type": "number",
+                "minimum": 0.2,
+                "maximum": 1.5
+              },
+              "direction": {
+                "default": "left",
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down",
+                  "left",
+                  "right"
+                ]
+              },
+              "color": {
+                "default": "#7c3aed",
+                "type": "string",
+                "maxLength": 64
+              }
             }
           }
         },

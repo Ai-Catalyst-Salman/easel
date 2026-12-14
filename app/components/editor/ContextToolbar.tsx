@@ -32,7 +32,7 @@ import { applyList, sliderGesture } from "./actions";
 import { ColorButton as ColorSwatch, Divider, IconButton, Popover, SliderField, cx } from "./ui";
 import { FrameToolbar, ImageToolbar, PositionControl, TransparencyControl } from "./ImageToolbar";
 import { ChartToolbar, GridToolbar, TableToolbar } from "./DataToolbars";
-import { CommentButton, CopyStyleButton, ShadowsButton } from "./ProButtons";
+import { AnimateButton, CommentButton, CopyStyleButton, ShadowsButton } from "./ProButtons";
 
 function NumberField({ label, short, value, min, max, step = 1, onChange, suffix }: { label: string; short?: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void; suffix?: string }) {
   return (
@@ -73,6 +73,7 @@ export function ContextToolbar() {
       <Shell>
         <span className="px-2 text-xs text-neutral-500">Page</span>
         <ColorSwatch label="Page background" value={page.background} onChange={(v) => s().updatePage(page.id, { background: v }, { coalesce: "bg" })} />
+        <AnimateButton />
         <span className="px-2 text-xs text-neutral-400">Select an element to edit it</span>
       </Shell>
     );
@@ -94,6 +95,7 @@ export function ContextToolbar() {
         <PositionControl />
         <ShadowsButton />
         <CopyStyleButton />
+        <AnimateButton />
         <IconButton label={locked ? "Unlock" : "Lock"} active={locked} onClick={() => update({ locked: !locked })}>
           {locked ? <Lock size={16} /> : <Unlock size={16} />}
         </IconButton>
@@ -116,6 +118,7 @@ export function ContextToolbar() {
         )}
         {first.type === "frame" && <ShadowsButton />}
         <CopyStyleButton />
+        <AnimateButton />
         <IconButton label={first.lockAspect ? "Aspect ratio locked" : "Aspect ratio free"} active={first.lockAspect} onClick={() => update({ lockAspect: !first.lockAspect })}>
           <span className="text-xs">1:1</span>
         </IconButton>
@@ -154,6 +157,7 @@ export function ContextToolbar() {
 
       {allType !== "text" && !selected.some((e) => e.type === "text") && <ShadowsButton />}
       {selected.length === 1 && <CopyStyleButton />}
+      <AnimateButton />
       {allType !== "text" && (
         <IconButton label={first.lockAspect ? "Aspect ratio locked" : "Aspect ratio free"} active={first.lockAspect} onClick={() => update({ lockAspect: !first.lockAspect })}>
           <span className="text-xs">1:1</span>
